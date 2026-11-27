@@ -52,3 +52,14 @@ declare module "../core/application" {
 }
 export { registerSchemaProvider } from "../openapi/responses";
 export type { SchemaClass, SchemaObject } from "../openapi/openapi";
+export {
+  setMessagingStore,
+  OUTBOX_TABLE,
+  LOCKS_TABLE,
+  DEDUPE_TABLE,
+} from "../messaging/store";
+export type {
+  MessagingStore,
+  MessagingTable,
+  OutboxRecord,
+} from "../messaging/store";

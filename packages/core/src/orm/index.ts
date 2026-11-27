@@ -137,3 +137,4 @@ export {
   getNamingStrategy,
   type NamingStrategy,
 } from "./naming";
+export { createMessagingTables, dropMessagingTables } from "./messaging";
