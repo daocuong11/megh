@@ -44,6 +44,14 @@ export interface BaseJobOptions {
   name?: string;
   /** Register the job but do not start it. Useful for feature-flag-driven jobs. */
   disabled?: boolean;
+  /**
+   * Run on every replica. By default a `@Cron` or `@Interval` job runs once
+   * per tick across all replicas: they agree through a lock in Redis (with
+   * the redis messaging transport) or in the `megh_locks` table. Ignored by
+   * `@Timeout`, which always runs on each instance. The name (or
+   * ClassName#methodName) identifies the job between replicas.
+   */
+  perInstance?: boolean;
 }
 
 export interface CronOptions extends BaseJobOptions {

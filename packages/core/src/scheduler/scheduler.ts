@@ -19,6 +19,17 @@ import {
 import { Constructor } from "../common/helpers";
 import { internalLogger } from "../observability/internal-logger";
 import { requireOptional } from "../common/utils/optional-peer";
+import { hostname } from "node:os";
+import {
+  DatabaseLockStore,
+  MemoryLockStore,
+  RedisLockStore,
+  databaseHasTable,
+  type LockStore,
+} from "../messaging/database";
+import { Messaging } from "../messaging/bus";
+import { RedisTransport } from "../messaging/transports/redis";
+import { isProduction } from "../messaging/config";
 
 const logger = internalLogger("scheduler");
 
@@ -54,8 +65,55 @@ type JobHandle = CronHandle | IntervalHandle | TimeoutHandle;
 
 // ─── Scheduler ────────────────────────────────────────────────────────────────
 
+/** What a run needs to decide whether this replica runs a tick. */
+type TickLock = {
+  /** The tick's identity: equal on every replica for the same tick. */
+  slot: () => string;
+  ttlMs: number;
+};
+
+const OWNER = `${hostname()}:${process.pid}`;
+
+/**
+ * Pick where tick locks live: Redis when messaging runs on Redis, else the
+ * `megh_locks` table when Megh ORM has it, else this process only.
+ */
+export async function resolveLockStore(): Promise<LockStore> {
+  // Reading the transport configures messaging from the environment when the
+  // app didn't call useMessaging(), so MEGH_MESSAGING_TRANSPORT=redis is enough.
+  const transport = Messaging.transport;
+  if (transport instanceof RedisTransport) {
+    return new RedisLockStore(async () => {
+      await Messaging.connect();
+      return transport.raw();
+    });
+  }
+  if (await databaseHasTable("locks")) return new DatabaseLockStore();
+  if (isProduction()) {
+    logger.warn(
+      "[Megh Scheduler] No shared lock store: with several replicas, every replica runs each @Cron/@Interval job. " +
+        "Use the redis messaging transport, or create the messaging tables (megh make:messaging) with Megh ORM.",
+    );
+  }
+  return new MemoryLockStore();
+}
+
 export class MeghScheduler {
   private handles: JobHandle[] = [];
+  private lockStore?: Promise<LockStore>;
+
+  /** Use `store` for tick locks instead of choosing one. */
+  setLockStore(store: LockStore): void {
+    this.lockStore = Promise.resolve(store);
+  }
+
+  private locks(): Promise<LockStore> {
+    this.lockStore ??= resolveLockStore().catch((err) => {
+      this.lockStore = undefined;
+      throw err;
+    });
+    return this.lockStore;
+  }
   private taskClasses: Constructor<any>[] = [];
   /** Job runs that haven't finished yet; stopAll() waits for them. */
   private inFlight = new Set<Promise<void>>();
@@ -123,10 +181,21 @@ export class MeghScheduler {
         );
       }
 
-      // Wrap so a throwing job doesn't crash the process
-      const runner = this._safeRunner(cls, job.methodName, instance);
-
       const label = this._label(cls, job);
+      // Wrap so a throwing job doesn't crash the process. Unless perInstance,
+      // the replicas agree on the tick by its second, so it runs once.
+      const runner = this._safeRunner(
+        cls,
+        job.methodName,
+        instance,
+        job.options?.perInstance
+          ? undefined
+          : {
+              slot: () => `cron:${label}:${Math.round(Date.now() / 1000)}`,
+              ttlMs: 5 * 60_000,
+            },
+      );
+
       // node-cron v4 starts the task on schedule(); there is no `scheduled` option.
       const cronTask = nodeCron.schedule(job.expression, runner, {
         timezone: job.options?.timezone,
@@ -158,9 +227,21 @@ export class MeghScheduler {
         continue;
       }
 
-      const runner = this._safeRunner(cls, job.methodName, instance);
-      const id = setInterval(runner, job.ms);
       const label = this._label(cls, job);
+      // One run per period across replicas, unless perInstance.
+      const runner = this._safeRunner(
+        cls,
+        job.methodName,
+        instance,
+        job.options?.perInstance
+          ? undefined
+          : {
+              slot: () =>
+                `interval:${label}:${Math.floor(Date.now() / job.ms)}`,
+              ttlMs: Math.max(job.ms, 1000),
+            },
+      );
+      const id = setInterval(runner, job.ms);
       this.handles.push({ kind: "interval", label, id });
     }
   }
@@ -240,10 +321,12 @@ export class MeghScheduler {
     cls: Constructor<any>,
     methodName: string,
     instance: any,
+    lock?: TickLock,
   ): () => void {
     let running = false;
     const label = `${cls.name}#${methodName}`;
     const inFlight = this.inFlight;
+    const locks = () => this.locks();
 
     return function () {
       if (running) {
@@ -255,6 +338,16 @@ export class MeghScheduler {
       running = true;
       const run = (async () => {
         try {
+          if (lock) {
+            const slot = lock.slot();
+            const store = await locks();
+            if (!(await store.acquire(slot, lock.ttlMs, OWNER))) {
+              logger.debug(
+                `[Megh Scheduler] "${label}" ran on another replica (${slot}).`,
+              );
+              return;
+            }
+          }
           await instance[methodName]();
         } catch (err: any) {
           logger.error(
