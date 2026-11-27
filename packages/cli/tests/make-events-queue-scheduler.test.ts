@@ -106,7 +106,7 @@ describe("make:queue and make:worker", () => {
     expect(queue).toContain("await this.orderExportQueue.add('process', { id: 1 });");
     expect(queue).not.toMatch(/\{(ClassName|Base|QueueName|varName|JobName|JobMethod)\}/);
     expect(logged()).toContain("app.useWorker([OrderExportQueue])");
-    expect(logged()).toContain("npm i bullmq ioredis");
+    expect(logged()).toContain("MEGH_QUEUE_TRANSPORT=redis");
   });
 
   it("creates a worker for a named queue", () => {
@@ -127,12 +127,12 @@ describe("make:queue and make:worker", () => {
     }
   });
 
-  it("drops the hints once the app registers it and bullmq is installed", () => {
-    fs.writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ name: "x", dependencies: { bullmq: "^5.0.0" } }));
+  it("drops the hints once the app registers it and .env picks a transport", () => {
+    fs.writeFileSync(path.join(tmp, ".env"), "MEGH_QUEUE_TRANSPORT=redis\n");
     writeApp("app.useWorker([MailerQueue]);\n");
     makeQueue("Mailer", { cwd: tmp });
     expect(logged()).not.toContain("app.useWorker");
-    expect(logged()).not.toContain("npm i bullmq");
+    expect(logged()).not.toContain("MEGH_QUEUE_TRANSPORT");
   });
 });
 

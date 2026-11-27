@@ -7,6 +7,7 @@ import { serve } from "./commands/serve";
 import { start } from "./commands/start";
 import { CliError } from "./errors";
 import { dbSeed, migrate, migrateRefresh, migrateReset, migrateRollback, migrateStatus } from "./commands/migrate";
+import { messagingFailedAct, messagingFailedList } from "./commands/messaging";
 import {
   makeConfig,
   makeController,
@@ -20,6 +21,7 @@ import {
   makeWorker,
   makeMiddleware,
   makeMigration,
+  makeMessaging,
   makeModel,
   makeResource,
   makeSeeder,
@@ -259,6 +261,37 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     .option("-y, --yes", "Apply changes to existing files without asking")
     .action(async (name: string, o) => {
       await review(o, () => makeMigration(name, { cwd: cwd(), create: o.create, table: o.table, force: o.force }));
+    });
+
+  sub("make:messaging", "Create the migration for the messaging tables (outbox, scheduler locks, dedupe)")
+    .option("-f, --force", "Write it even if one exists")
+    .option("-y, --yes", "Apply changes to existing files without asking")
+    .action(async (o) => {
+      await review(o, () => makeMessaging({ cwd: cwd(), force: o.force }));
+    });
+
+  // ── Messaging ───────────────────────────────────────────────────────────
+  sub("messaging:failed", "List messages that failed after their retries (dead letters), or retry / discard them")
+    .argument("[action]", "list (default), retry or discard")
+    .argument("[id]", "Dead letter ID, for retry and discard")
+    .option("--all", "With retry or discard: every dead letter")
+    .option("--limit <n>", "With list: show at most n", parseInteger, 100)
+    .option("--json", "With list: print JSON")
+    .addHelpText(
+      "after",
+      "\nConnects from MEGH_MESSAGING_TRANSPORT and MEGH_MESSAGING_URL in the environment or .env,\n" +
+        "using the project's @meghjs/core. Retrying sends the message again to the one listener\n" +
+        "group that failed; the others don't see it twice.",
+    )
+    .action((action: string | undefined, id: string | undefined, o) => {
+      const act = action ?? "list";
+      if (act === "list") {
+        messagingFailedList({ cwd: cwd(), json: o.json, limit: o.limit });
+      } else if (act === "retry" || act === "discard") {
+        messagingFailedAct(act, id, { cwd: cwd(), all: o.all });
+      } else {
+        throw new CliError(`Unknown action "${act}": use list, retry or discard.`);
+      }
     });
 
   sub("make:seeder", "Create a seeder in src/database/seeders/<name>.seeder.ts")

@@ -794,18 +794,24 @@ function queueHints(projectRoot: string, className: string) {
   if (!appMentions(projectRoot, className)) {
     log.info(`  Register it in src/app.ts so it starts: app.useWorker([${className}]).`);
   }
-  if (!declaresDependency(projectRoot, "bullmq")) {
-    log.info("  Queues run on Redis through BullMQ: npm i bullmq ioredis (or set MEGH_QUEUE_DRIVER=memory).");
+  if (!envSetsQueueTransport(projectRoot)) {
+    log.info(
+      "  Queues run in memory until you pick a transport: set MEGH_QUEUE_TRANSPORT=redis (or rabbitmq) and MEGH_MESSAGING_URL in .env for production.",
+    );
   }
 }
 
-function declaresDependency(projectRoot: string, name: string): boolean {
-  try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(projectRoot, "package.json"), "utf8"));
-    return Boolean(pkg.dependencies?.[name] ?? pkg.devDependencies?.[name]);
-  } catch {
-    return false;
+/** Whether .env or .env.example already chooses where queues run. */
+function envSetsQueueTransport(projectRoot: string): boolean {
+  for (const file of [".env", ".env.example"]) {
+    try {
+      const text = fs.readFileSync(path.join(projectRoot, file), "utf8");
+      if (/^\s*MEGH_(QUEUE|MESSAGING)_TRANSPORT\s*=/m.test(text)) return true;
+    } catch {
+      // no such file
+    }
   }
+  return false;
 }
 
 // ── Scheduler ────────────────────────────────────────────────────────────────
@@ -1111,6 +1117,41 @@ export function makeMigration(name: string, opts: MakeMigrationOptions = {}): st
 
   const file = path.join(migrations, `${migrationTimestamp(opts.now)}_${snake}.ts`);
   return write(file, content, opts.force, "Migration", projectRoot);
+}
+
+export type MakeMessagingOptions = Pick<MakeMigrationOptions, "cwd" | "force" | "now">;
+
+/**
+ * Create the migration for Megh's messaging tables: the outbox, scheduler
+ * locks and the dedupe store (`megh_outbox`, `megh_locks`, `megh_dedupe`).
+ */
+export function makeMessaging(opts: MakeMessagingOptions = {}): string {
+  const projectRoot = requireProjectRoot(opts.cwd ?? process.cwd());
+  const pkg = JSON.parse(fs.readFileSync(path.join(projectRoot, "package.json"), "utf8"));
+  const { migrations } = databasePaths(projectRoot, pkg);
+  const existing = fs.existsSync(migrations)
+    ? fs.readdirSync(migrations).find((f) => /_create_messaging_tables\.[cm]?[jt]s$/.test(f))
+    : undefined;
+  if (existing && !opts.force) {
+    throw new CliError(
+      `The messaging tables already have a migration: ${relPath(projectRoot, path.join(migrations, existing))}. Pass --force to write another.`,
+    );
+  }
+  const content = [
+    'import { createMessagingTables, defineMigration, dropMessagingTables } from "@meghjs/core";',
+    "",
+    "// Megh messaging: the outbox (megh_outbox), scheduler locks (megh_locks)",
+    "// and the dedupe store (megh_dedupe).",
+    "export default defineMigration({",
+    "  up: (schema) => createMessagingTables(schema),",
+    "  down: (schema) => dropMessagingTables(schema),",
+    "});",
+    "",
+  ].join("\n");
+  const file = path.join(migrations, `${migrationTimestamp(opts.now)}_create_messaging_tables.ts`);
+  const written = write(file, content, opts.force, "Migration", projectRoot);
+  log.info("  Run it with: megh migrate. Then turn the outbox on: app.useMessaging({ outbox: true }).");
+  return written;
 }
 
 export type MakeSeederOptions = Pick<MakeBaseOptions, "cwd" | "force">;
