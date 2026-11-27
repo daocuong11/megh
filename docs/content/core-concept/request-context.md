@@ -77,7 +77,8 @@ The context follows the request's async chain:
   dispatches on the in-memory queue. Each queued event runs in the context it
   was dispatched in.
 
-It does **not** cross process boundaries. BullMQ jobs run in a worker, so put
+It does **not** cross process boundaries. Queue jobs on Redis or RabbitMQ,
+and distributed events, are handled in another process, so put
 what the job needs (a tenant ID, a user ID) in the job data, and use `run()`
 in the worker if the code you call reads the context:
 

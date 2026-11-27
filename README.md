@@ -265,10 +265,10 @@ and use `app.useTypeORM()` or `app.useKnex()`. All paginators return the same
 
 #### Queues & workers
 
-Background jobs on [BullMQ](https://docs.bullmq.io). Name jobs with
+Background jobs on memory, Redis or RabbitMQ, built in. Name jobs with
 `@JobHandler`, dispatch them from any service, and run workers in the same
-process or a separate one. The `memory` and `sync` drivers run jobs without Redis
-in tests and local development.
+process or a separate one. Set `MEGH_QUEUE_TRANSPORT` for production; tests
+run in memory.
 
 ```typescript
 @Queue({ name: "email" })
@@ -289,7 +289,9 @@ await emailQueue.dispatch("welcome", { email: user.email });
 #### Events
 
 Typed events with listeners. Dispatch them now, queue them with delay and retry,
-or broadcast them to clients over Socket.IO.
+broadcast them to clients over Socket.IO, or mark them `@DistributedEvent()` to
+reach every replica and service over Redis or RabbitMQ, with retries, dead
+letters and a transactional outbox.
 
 ```typescript
 class UserCreated extends MeghEvent<{ userId: number }> {}
@@ -297,7 +299,7 @@ class UserCreated extends MeghEvent<{ userId: number }> {}
 await dispatcher.dispatch(new UserCreated({ userId: 1 }), { queue: true, retry: 3 });
 ```
 
-→ [Events](https://meghjs.github.io/advanced/events)
+→ [Events](https://meghjs.github.io/advanced/events) · [Messaging](https://meghjs.github.io/advanced/messaging)
 
 #### Task scheduling
 

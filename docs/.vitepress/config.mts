@@ -42,6 +42,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
   {
     text: 'Techniques',
     items: [
+      { text: 'Messaging', link: '/advanced/messaging' },
       { text: 'Events', link: '/advanced/events' },
       { text: 'Queue', link: '/advanced/queue' },
       { text: 'Mail', link: '/advanced/mail' },

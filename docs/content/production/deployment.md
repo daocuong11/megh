@@ -238,19 +238,28 @@ node dist/migrate.js
 
 ## Scheduled tasks and replicas
 
-The scheduler runs in every process that calls `useScheduler`. With three
-replicas, or PM2 in cluster mode, each `@Cron` job runs three times. Megh has
-no built-in leader election or lock.
-
-Run tasks in one process only, for example a separate deployment with
-`RUN_SCHEDULER=true`:
-
-```ts [src/app.ts]
-if (process.env.RUN_SCHEDULER === 'true') {
-  app.useScheduler([ReportTask, CleanupTask]);
-}
-```
+Every replica that calls `useScheduler` runs the scheduler, but a `@Cron` or
+`@Interval` job runs once per tick across all of them. The replicas agree
+through a lock in Redis (with the redis [messaging](/advanced/messaging)
+transport) or in the `megh_locks` table (with Megh ORM and
+`npx megh make:messaging`). Set up one of the two before scaling out: without
+either, each replica runs every job and Megh logs a warning.
 
 For work that must happen exactly once, enqueue a job from the task and let a
 [queue](/advanced/queue) worker process it. See
-[Scheduler](/advanced/scheduler).
+[Scheduler: Multiple replicas](/advanced/scheduler#multiple-replicas).
+
+## Messaging and queues
+
+In production, set a broker for [messaging](/advanced/messaging) and
+[queues](/advanced/queue). The in-process `memory` transport loses messages
+on restart and never reaches other replicas, so Megh refuses it for
+distributed listeners and for queues that didn't ask for it:
+
+```sh
+MEGH_MESSAGING_TRANSPORT=redis
+MEGH_MESSAGING_URL=rediss://default:secret@redis.internal:6379
+```
+
+Remote broker URLs must use TLS (`rediss://`, `amqps://`) unless you set
+`allowInsecure: true`.

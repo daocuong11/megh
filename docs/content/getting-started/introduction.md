@@ -80,15 +80,16 @@ validated against `CreateUserDto` before the handler runs, and with
   seeders and factories
 - Optional [TypeORM and Knex](/advanced/database) integrations through
   `@meghjs/data`
-- [Events](/advanced/events), [queues](/advanced/queue),
-  [scheduled tasks](/advanced/scheduler) and [caching](/advanced/caching)
+- [Events](/advanced/events), [messaging](/advanced/messaging) over Redis or
+  RabbitMQ, [queues](/advanced/queue), [scheduled tasks](/advanced/scheduler)
+  and [caching](/advanced/caching)
 - [File uploads](/advanced/file-uploads) with safe defaults
 - [WebSockets](/microservices/websocket) with Socket.IO
 
 **Tooling**
 - The [`megh` CLI](/cli/basic): new projects, generators, migrations and
   [scaffolding](/cli/scaffold/)
-- [Testing helpers](/advanced/testing) and in-memory queue drivers
+- [Testing helpers](/advanced/testing), `Messaging.fake()` and in-memory queues
 
 ## How it's built
 

@@ -9,6 +9,10 @@ Events let one part of your application announce that something happened
 without knowing who reacts to it. Megh's event system is typed, supports
 synchronous, delayed and queued delivery, and can broadcast over Socket.IO.
 
+Events stay in the process that dispatches them, unless you mark them with
+`@DistributedEvent`. Then they travel to every replica and service over
+[messaging](/advanced/messaging). See [Distributed events](#distributed-events).
+
 ::: tip Generate them
 `npx megh make:event UserCreated` and
 `npx megh make:listener SendWelcomeEmail --event UserCreated` write both
@@ -49,7 +53,32 @@ export class UserCreatedListener extends MeghEventListener<UserCreatedEvent> {
 
 ## Registering listeners
 
-`EventRegistry` is a singleton. Register listeners once during app setup.
+The simplest way is `@Listener`. The class is resolved through dependency
+injection, so it can inject services, and it is registered when the app runs:
+
+```ts [listeners/user-created.listener.ts]
+import { Listener, MeghEventListener } from '@meghjs/core';
+import { UserCreatedEvent } from '../events/user-created.event';
+import { MailService } from '../services/mail.service';
+
+@Listener(UserCreatedEvent)
+export class UserCreatedListener extends MeghEventListener<UserCreatedEvent> {
+  constructor(private readonly mail: MailService) {
+    super();
+  }
+
+  async handler(event: UserCreatedEvent): Promise<void> {
+    await this.mail.welcome(event.payload.userId);
+  }
+}
+```
+
+`@Listener` classes start in `app.run()`, so they don't run in a script that
+never calls it.
+
+### By hand
+
+`EventRegistry` is a singleton. Register listeners on it once during app setup.
 
 ```ts [app.ts]
 import { EventRegistry } from '@meghjs/core';
@@ -148,10 +177,8 @@ await dispatcher.dispatch(event, {
 Socket broadcast needs `app.useSocketIo()`. Without it, `dispatch` rejects and
 the local listeners do not run.
 
-::: warning
-Kafka and RabbitMQ broadcast are not implemented in 0.3.
-`type: 'kafka'` and `type: 'rabbitmq'` throw.
-:::
+`type: 'socket'` is the only broadcast type. Broadcasting is for browsers; to
+reach other servers, use a [distributed event](#distributed-events).
 
 ::: info
 A listener that throws is logged and does not stop the other listeners for that
@@ -167,3 +194,39 @@ event. With `queue: true`, the failure is retried according to `retry`.
 - `registry.getListeners(UserCreatedEvent)` takes the class or an event
   instance. `registry.clear(UserCreatedEvent)` removes its listeners, and
   `registry.clear()` removes all of them.
+
+## Distributed events
+
+Mark an event with `@DistributedEvent` and `dispatch()` publishes it on the
+[messaging](/advanced/messaging) transport. `@Listener` classes receive it in
+whichever replica or service picks it up:
+
+```ts
+import { DistributedEvent, Listener, MeghEvent, MeghEventListener } from '@meghjs/core';
+
+@DistributedEvent('user.created')
+export class UserCreatedEvent extends MeghEvent<UserCreatedPayload> {}
+
+@Listener(UserCreatedEvent, { group: 'mail', retry: { retries: 5 } })
+export class SendWelcomeMail extends MeghEventListener<UserCreatedEvent> {
+  async handler(event: UserCreatedEvent) {
+    // runs once per event, on one replica in the "mail" group
+  }
+}
+```
+
+- Every listener group receives each event once. Replicas in one group share
+  the work.
+- A failing listener is retried with backoff, then dead-lettered. Delivery is
+  at least once, with dedupe by message ID.
+- `delay` works as for local events. `queue`, `retry` and `retryDelay` only
+  apply to listeners registered by hand in this process.
+- Inside a database transaction, with the
+  [outbox](/advanced/messaging#outbox) on, the event is published only after
+  the transaction commits. Pass `outbox: false` to publish at once, or
+  `outbox: true` to store it in the outbox outside a transaction too.
+
+With no transport configured, distributed events use the in-process `memory`
+transport, so they work in development without a broker. See
+[Messaging](/advanced/messaging) for transports, groups, retries and the
+outbox.

@@ -108,8 +108,9 @@ All three decorators take:
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `name` | `ClassName#method` | Name shown in logs |
+| `name` | `ClassName#method` | Name shown in logs. Also identifies the job between replicas |
 | `disabled` | `false` | Skip this job. It is logged as disabled and never runs |
+| `perInstance` | `false` | Run on every replica. See [Multiple replicas](#multiple-replicas). Ignored by `@Timeout` |
 
 `@Cron` also takes:
 
@@ -195,27 +196,42 @@ Handle errors you care about inside the job, for example to alert or retry.
 
 ## Multiple replicas
 
-::: warning
-Every process that calls `run()` runs every task. With three replicas behind a
-load balancer, a daily report is sent three times. Megh has no distributed
-locking yet.
-:::
+With several replicas, a `@Cron` or `@Interval` job runs **once per tick
+across all of them**, not once per replica. Before a run, each replica tries
+to take a lock for that tick. One gets it and runs the job; the others skip
+it.
 
-Until it does, pick one of these:
+The lock lives in the first of these that is available:
 
-- Only register tasks in one process, using an environment variable:
+1. Redis, when [messaging](/advanced/messaging) runs on the redis transport
+   (`app.useMessaging({ transport: 'redis' })`, or just
+   `MEGH_MESSAGING_TRANSPORT=redis` in the environment);
+2. the `megh_locks` table, when Megh ORM is connected and the table exists
+   (`npx megh make:messaging`, then `npx megh migrate`);
+3. memory, which only works within one process. In production Megh logs a
+   warning, since every replica then runs every job.
 
-  ```ts [src/app.ts]
-  if (process.env.RUN_SCHEDULER === 'true') {
-    app.useScheduler({ path: 'src/tasks' });
-  }
-  ```
+Replicas recognise the same job by its `name`, or `ClassName#method` without
+one. Keep it the same across replicas.
 
-- Make the jobs idempotent, or take a lock yourself (a database row, a Redis
-  `SET NX`) at the start of each job.
-- Have the task push work onto a [queue](/advanced/queue) with a fixed
-  `jobId`, such as the date, via `dispatch(name, data, 0, { jobId })`. BullMQ
-  ignores a job whose ID already exists.
+For a job that should run on every replica, such as clearing a local cache,
+pass `perInstance: true`:
+
+```ts
+@Interval(60_000, { perInstance: true })
+async clearLocalCache() {
+  this.cache.clear();
+}
+```
+
+`@Timeout` jobs always run on each instance: they belong to that process's
+startup.
+
+The lock picks one replica per tick; it does not make the work itself safe to
+repeat. If a job must never run twice, for example to charge customers, also
+make it idempotent, or have it push work onto a [queue](/advanced/queue) with
+a fixed `jobId`, such as the date, via `dispatch(name, data, 0, { jobId })`.
+On Redis, a job whose ID already exists is ignored.
 
 See [Deployment](/production/deployment) for running replicas.
 
@@ -247,6 +263,7 @@ process.once('SIGINT', stop);
 | `addTaskClasses(classes)` | Add task classes. Adding the same class again is ignored |
 | `start()` | Build each class and start its jobs. Call it once |
 | `stopAll()` | Stop every job. Returns a promise that resolves when runs in progress finish |
+| `setLockStore(store)` | Use this `LockStore` for tick locks instead of choosing one: `MemoryLockStore`, `DatabaseLockStore`, or your own `{ name, acquire(key, ttlMs, owner) }` |
 
 Outside `app.run()` there are no lifecycle hooks, so anything the tasks need,
 such as a database connection, must be set up before `start()`. A class

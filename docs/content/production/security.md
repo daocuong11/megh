@@ -201,18 +201,18 @@ Things to know:
   clients can send their own `X-Forwarded-For` and get a fresh counter on
   every request. Megh warns at boot when rate limiting runs with
   `trustProxy: true`.
-- **Several replicas** each count on their own with the memory store. Pass
-  an ioredis client so they share one count:
+- **Several replicas** each count on their own with the memory store. Give
+  Redis connection options so they share one count:
 
   ```ts
-  import Redis from 'ioredis';
-
-  app.useRateLimit({ redis: new Redis(process.env.REDIS_URL!) });
+  app.useRateLimit({ redis: { url: process.env.REDIS_URL } });
   ```
 
-  Megh does not close a client you pass in. For another backend, implement
-  `RateLimitStore` (`hit(key, windowMs)` returns `{ count, resetAt }`) and pass
-  it as `store`.
+  Megh opens the connection on the first request and closes it on shutdown.
+  `new RedisRateLimitStore({ url }, { prefix })` builds the store yourself;
+  the prefix defaults to `megh:rate-limit:`, and `close()` closes it. For
+  another backend, implement `RateLimitStore` (`hit(key, windowMs)` returns
+  `{ count, resetAt }`) and pass it as `store`.
 - A route's own limit (`@RateLimit`) is one counter per handler. With URI
   versioning, `/v1/login` and `/v2/login` share it, so `@Version(['1', '2'])`
   doesn't double the attempts a client gets.

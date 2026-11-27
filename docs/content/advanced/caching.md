@@ -11,14 +11,19 @@ Enable the cache on the app. It is in-memory by default:
 app.useCache({ provider: 'memory' });
 ```
 
-For Redis, install `ioredis` and pass its options:
+For Redis, pass connection options. The Redis client ships with
+`@meghjs/core`, and Megh opens the connection on first use and closes it on
+shutdown:
 
 ```ts
 app.useCache({
   provider: 'redis',
-  redisOptions: { host: '127.0.0.1', port: 6379 },
+  redis: { url: process.env.REDIS_URL }, // redis:// or rediss://
 });
 ```
+
+`redis` also takes `host`, `port` (default `127.0.0.1:6379`), `username`,
+`password`, `db` and `tls`.
 
 ## Using the cache
 
@@ -69,4 +74,4 @@ await cache.close();   // stop the sweep timer and release resources
 ```
 
 Call `await CacheManager.close()` on shutdown to close every instance,
-including the Redis client.
+including the Redis connection. The app does this for you when it shuts down.

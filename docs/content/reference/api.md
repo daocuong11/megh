@@ -81,6 +81,7 @@ calls chain.
 | `useCache(options?: CacheOptions)` | Configure `CacheManager` and register it in the container. |
 | `useScheduler(tasks: Constructor[] \| { path: string })` | Register `@ScheduledTask` classes, or scan a directory for them. |
 | `useWorker(workers: Constructor<any>[])` | Resolve and start `@Queue` and `@MeghWorker` classes. They close on shutdown. |
+| `useMessaging(config?: MessagingConfig)` | Configure the messaging transport over `MEGH_MESSAGING_TRANSPORT` / `MEGH_MESSAGING_URL`, add a `messaging` readiness check, start the outbox relay when `outbox` is set, and close the transport on shutdown. See [Messaging](/advanced/messaging). |
 | `useMail(options?: MailConfig \| Constructor<MeghConfig<MailConfig>>)` | Configure `Mailer` over `MEGH_MAIL_*`, and start the mail queue's worker when `queue` is set. Throws when the default mailer is misconfigured. See [Mail](/advanced/mail). |
 | `useSocketIo(options?: any)` | Enable Socket.IO through `fastify-socket.io`. |
 | `useGlobal(options: GlobalOptions)` | Call several `use*` methods from one object (`cors`, `openApi`, `controllers`, `middlewares`, `authorization`, `multipart`, `staticFiles`, `securityHeaders`, `rateLimit`). |
@@ -142,7 +143,7 @@ and `useOpenApi(options: OpenApiOptions)`.
 | `CorsOptions` | type | Options for `useCors()`. |
 | `GlobalOptions` | type | Options for `useGlobal()`. |
 | `AutoControllerOptions` | type | `{ auto: true; path?: string }` for `useControllers()`. |
-| `CacheOptions` | type | `{ provider: "memory" \| "redis"; redisOptions?: RedisOptions }` for `useCache()`. |
+| `CacheOptions` | type | `{ provider: "memory" \| "redis"; redis?: RedisConnectionOptions }` for `useCache()`. Megh opens and closes the connection. |
 
 ## Controllers and routing
 
@@ -503,15 +504,14 @@ Guide: [Security Hardening](/production/security#add-security-headers).
 | `StrictTransportSecurityOptions` | type | `{ maxAge?: number; includeSubDomains?: boolean; preload?: boolean }`. |
 | `ReferrerPolicy` | type | A `Referrer-Policy` token, such as `"no-referrer"`. |
 | `RateLimit` | decorator | `@RateLimit(options: RouteRateLimitOptions \| false)`. A controller's or route's own limit and counter, or `false` for none. Works without `useRateLimit()`. |
-| `RateLimitOptions` | type | `{ max?, window?, key?, ipv6Subnet?, skip?, store?, redis?, headers?, message?, failOpen?, global? }` for `useRateLimit()`. `ipv6Subnet` (default 64) groups IPv6 clients by prefix with the default key. |
+| `RateLimitOptions` | type | `{ max?, window?, key?, ipv6Subnet?, skip?, store?, redis?, headers?, message?, failOpen?, global? }` for `useRateLimit()`. `redis` takes `RedisConnectionOptions`. `ipv6Subnet` (default 64) groups IPv6 clients by prefix with the default key. |
 | `RouteRateLimitOptions` | type | `{ max?: number; window?: RateLimitWindow; key?: (req) => string \| Promise<string> }`. |
 | `RateLimitWindow` | type | `number \| string`. Milliseconds, or a duration such as `'30s'`, `'15m'`, `'1 hour'`. |
 | `RateLimitStore` | interface | `{ hit(key, windowMs): RateLimitHit \| Promise<RateLimitHit>; reset?(key); close?() }`. Where counts live. |
 | `RateLimitHit` | type | `{ count: number; resetAt: number }`. `resetAt` is epoch milliseconds. |
 | `MemoryRateLimitStore` | class | The default store: fixed-window counts in memory, per process. `new MemoryRateLimitStore({ sweepIntervalMs?, maxKeys? })`; past `maxKeys` (default 100,000) the oldest windows are dropped. |
 | `rateLimitIpKey` | function | `rateLimitIpKey(ip, ipv6Subnet = 64)`. The default key: IPv4 per address, IPv6 per prefix. Use it in a custom `key` that falls back to the IP. |
-| `RedisRateLimitStore` | class | `new RedisRateLimitStore(redis, { prefix? })`. Counts in Redis, shared by replicas. Takes an ioredis client, which it does not close. |
-| `RedisEvalClient` | interface | The part of an ioredis client the Redis store uses: `eval` and `del`. |
+| `RedisRateLimitStore` | class | `new RedisRateLimitStore(connection?: RedisConnectionOptions, { prefix? })`. Counts in Redis, shared by replicas. Connects on first use; `close()` closes it. `prefix` defaults to `"megh:rate-limit:"`. |
 
 ## Configuration and environment
 
@@ -627,6 +627,7 @@ For models that declare relations as fields instead of decorators.
 | `Migrations` | class | `new Migrations(db, options)`. Runs and rolls back migrations. |
 | `MigrationError` | class | Thrown when a migration fails. Carries the migration name and those completed. |
 | `defineMigration` | function | `defineMigration({ up, down? })`. A migration written with the schema builder. |
+| `createMessagingTables`, `dropMessagingTables` | functions | `(schema: Schema) => Promise<void>`. Create or drop `megh_outbox`, `megh_locks` and `megh_dedupe`. `megh make:messaging` writes a migration that calls them. |
 | `readMigrationFolder` | function | `readMigrationFolder(folder): Promise<Record<string, Migration>>`. |
 | `Migration` | interface | A migration as the runner calls it. |
 | `SchemaMigration` | interface | A migration written with the schema builder. |
@@ -714,7 +715,13 @@ Guide: [Events](/advanced/events).
 | `EventDispatcher` | class | `dispatch(event: MeghEvent, option?: DispatchOption): Promise<void>`. |
 | `EventRegistry` | class | `EventRegistry.getInstance()`, then `register(EventClass, listener)`, `once`, `unregister`, `getListeners`, `clear`. |
 | `EventQueue` | class | The in-memory queue for `queue: true` dispatches. `EventQueue.getInstance()`, `getFailedJobs()`, `clearFailed()`, `whenIdle()`. |
-| `DispatchOption` | type | `{ queue?, delay?, retry?, retryDelay?, broadcast? }`. `delay` is ms or `"500ms"`, `"5s"`, `"2m"`, `"1h"`, `"1d"`. |
+| `DispatchOption` | type | `{ queue?, delay?, retry?, retryDelay?, broadcast?, outbox? }`. `delay` is ms or `"500ms"`, `"5s"`, `"2m"`, `"1h"`, `"1d"`. `outbox` applies to distributed events. |
+| `DistributedEvent` | decorator | `@DistributedEvent(type?: string)`. Dispatching the event publishes it on the messaging transport. `type` defaults to the class name. |
+| `Listener` | decorator | `@Listener(EventClass, options?: ListenerOptions)`. Register a listener class, resolved through DI and started in `app.run()`. |
+| `ListenerOptions` | interface | `{ group?, retry?, dedupe?, concurrency? }`. Apply to distributed events. |
+| `startListeners`, `stopListeners` | functions | Start or stop every `@Listener`. The application calls them in `run()` and `close()`. |
+| `getRegisteredListeners` | function | Every `@Listener` record, in declaration order. |
+| `distributedEventType` | function | `distributedEventType(eventOrClass)`. The wire type of a distributed event, or `undefined` for a local one. |
 | `BroadcastOption` | type | `SocketBroadcastOption \| false`. |
 | `SocketBroadcastOption` | type | `{ type: "socket"; channel: string; room?: string }`. |
 | `MeghEventInterface` | interface | `{ name: string; timestamp: number }`. |
@@ -731,31 +738,71 @@ Guide: [Queue](/advanced/queue).
 | --- | --- | --- |
 | `Queue` | decorator | `@Queue(config: QueueConfig)`. Register a `MeghQueue` subclass for DI and start its worker unless `worker: false`. |
 | `JobHandler` | decorator | `@JobHandler(name: string)`. Mark a method as the processor for a named job. |
-| `MeghQueue` | abstract class | Produces and consumes jobs: `add`, `delay`, `dispatch`, `getJob`, `getJobs`, `clean`, `pause`, `resume`, `close`, `getQueue`, `getWorker`, `on`, `startWorker`. |
+| `MeghQueue` | abstract class | Produces and consumes jobs: `add`, `delay`, `dispatch`, `getJob`, `getJobs`, `clean`, `pause`, `resume`, `close`, `raw`, `hasWorker`, `on`, `startWorker`, and the `name` and `transport` getters. `getJob`, `getJobs`, `clean`, `pause` and `resume` throw on `rabbitmq`. |
 | `MeghWorker` | decorator | `@MeghWorker(config: WorkerConfig)`. Register a standalone worker class. Doesn't start it. |
-| `MeghWorkerBase` | abstract class | `process(job: Job<T>): Promise<any>`. Base class for standalone workers; `start()`, `close()`, `getWorker()`. |
-| `QueueConfig` | interface | `{ name, adapter?, worker?, handler?, driver? }`. |
-| `WorkerConfig` | interface | `{ queue, connection?, concurrency?, options?, autoStart?, driver? }`. |
-| `Job` | type | BullMQ's `Job`, re-exported. |
-| `JobsOptions` | type | BullMQ's `JobsOptions`, re-exported. |
-| `setQueueDriver` | function | `setQueueDriver(driver: QueueDriver \| undefined)`. Set the default driver. |
-| `resolveQueueDriver` | function | `resolveQueueDriver(explicit?)`. The driver in effect: explicit, then `setQueueDriver()`, then `MEGH_QUEUE_DRIVER`, then `"bullmq"`. |
-| `QueueDriver` | type | `"bullmq" \| "memory" \| "sync"`. |
+| `MeghWorkerBase` | abstract class | `process(job: Job<T>): Promise<any>`. Base class for standalone workers; `start()`, `close()`, `isRunning()`. |
+| `QueueConfig` | interface | `{ name, transport?, sync?, redis?, worker?, handler?, defaultJobOptions? }`. |
+| `WorkerConfig` | interface | `{ queue, transport?, sync?, redis?, concurrency?, autoStart? }`. |
+| `QueueTransportOptions` | interface | `{ transport?: "memory" \| "redis" \| "rabbitmq"; sync?: boolean; redis?: RedisConnectionOptions }`. |
+| `Job` | interface | `{ id?, name, data, queueName, attemptsMade, timestamp, opts, updateProgress(), log() }`. `attemptsMade` is 1 on the first run. |
+| `JobOptions` | interface | `{ delay?, attempts?, backoff?, jobId?, priority?, removeOnComplete?, removeOnFail? }`. |
+| `JobState` | type | `"completed" \| "waiting" \| "active" \| "delayed" \| "failed" \| "paused"`. |
+| `setQueueTransport` | function | `setQueueTransport(transport: TransportName \| undefined, options?: { sync?: boolean })`. Set the transport for queues created afterwards. |
+| `resolveQueueTransport` | function | `resolveQueueTransport(explicit?)`. The transport in effect: explicit, then `setQueueTransport()`, then `MEGH_QUEUE_TRANSPORT`, then `MEGH_MESSAGING_TRANSPORT`, then `"memory"`. |
 | `waitForMemoryQueues` | function | Resolve when every in-memory queue is idle. For tests. |
 | `resetMemoryQueues` | function | Clear every in-memory queue. For tests. |
-| `MemoryJob` | class | A job in the in-memory driver. |
+| `MemoryJob` | class | A job in the in-memory queue. |
 | `MemoryJobState` | type | `"waiting" \| "delayed" \| "active" \| "completed" \| "failed"`. |
 | `getRegisteredWorkers` | function | Every `@MeghWorker` class, in declaration order. |
 | `startRegisteredWorkers` | function | Resolve and start every `@MeghWorker` whose `autoStart` isn't `false`. The application calls it at boot. |
 | `attachWorkerLogging` | function | `attachWorkerLogging(worker, queue)`. Log failed jobs and worker errors. |
 
 ```ts
-add(data: T, options?: JobsOptions): Promise<Job<T>>
-add(name: string, data: T, options?: JobsOptions): Promise<Job<T>>
-delay(data: T, delayMs: number, options?: JobsOptions): Promise<Job<T>>
-delay(name: string, data: T, delayMs: number, options?: JobsOptions): Promise<Job<T>>
-dispatch(name: string, data: T, delayMs?: number, options?: JobsOptions): Promise<Job<T>>
+add(data: T, options?: JobOptions): Promise<Job<T>>
+add(name: string, data: T, options?: JobOptions): Promise<Job<T>>
+delay(data: T, delayMs: number, options?: JobOptions): Promise<Job<T>>
+delay(name: string, data: T, delayMs: number, options?: JobOptions): Promise<Job<T>>
+dispatch(name: string, data: T, delayMs?: number, options?: JobOptions): Promise<Job<T>>
 ```
+
+## Messaging
+
+Guide: [Messaging](/advanced/messaging).
+
+| Export | Kind | Signature / description |
+| --- | --- | --- |
+| `Messaging` | const | The app-wide `MessageBus`. |
+| `MessageBus` | class | `configure(config?)`, `publish(type, data, options?)`, `listen(type, handler, options)`, `deadLetters(limit?)`, `retryDeadLetter(id)`, `discardDeadLetter(id)`, `stats()`, `ping()`, `flushOutbox()`, `whenIdle()`, `fake()`, `restore()`, `close()`, `reset()`, and the `transport` and `isConfigured` getters. |
+| `MessagingConfig` | interface | `{ transport?, url?, redis?, rabbitmq?, memory?, source?, retry?, dedupe?, maxPayloadBytes?, allowInsecure?, outbox? }` for `useMessaging()`. |
+| `PublishMessageOptions` | interface | `{ delay?, id?, outbox? }`. |
+| `ListenOptions` | interface | `{ group, retry?, dedupe?, concurrency? }`. |
+| `MessageHandler` | type | `(data: T, envelope: MessageEnvelope<T>) => void \| Promise<void>`. |
+| `MessagingStats` | interface | `{ published, processed, retried, failed, duplicates }`. |
+| `RetryPolicy` | interface | `{ retries?: number; backoff?: number; maxBackoff?: number }`. Defaults 3, 1000 ms, 60000 ms. |
+| `DedupeOptions` | interface | `{ window?: number; store?: "auto" \| "memory" \| "redis" \| "database" }`. The window defaults to 24 hours. |
+| `OutboxOptions` | interface | `{ pollInterval?: number; batchSize?: number }`. Defaults 1000 ms and 100. |
+| `MessageEnvelope` | interface | The CloudEvents 1.0 envelope: `id`, `type`, `source`, `time`, `specversion`, `datacontenttype`, `traceparent?`, `meghrequestid?`, `meghtarget?`, `data`. |
+| `DeadLetter` | interface | `{ id, group, envelope, error, attempts, failedAt }`. |
+| `MessagingFake` | class | Returned by `Messaging.fake()`. `expectDispatched`, `expectNotDispatched`, `expectNothingDispatched`, `dispatched`, `expectPublished`, `published`, `expectQueued`, `queued`, `expectNothingQueued`, `all`, `clear`. |
+| `MessagingAssertionError` | class | Thrown by a failed `MessagingFake` expectation. |
+| `FakeRecord` | type | One recorded event, message or job. |
+| `TransportName` | type | `"memory" \| "redis" \| "rabbitmq"`. |
+| `Transport` | interface | A messaging adapter: `connect`, `publish`, `subscribe`, `ensureGroup`, `deadLetter`, `listDeadLetters`, `retryDeadLetter`, `discardDeadLetter`, `ping`, `close`, `raw`, plus `name` and `capabilities`. Pass one as `transport` to use your own broker. |
+| `TransportCapabilities` | interface | `{ durable, distributed, delay, replay, ordering }`. |
+| `MemoryTransport`, `RedisTransport`, `RabbitMqTransport` | classes | The built-in transports. |
+| `MemoryTransportOptions`, `RedisTransportOptions`, `RabbitMqTransportOptions` | interfaces | Their options. |
+| `RedisConnectionOptions` | interface | `{ url?, host?, port?, username?, password?, db?, tls?, prefix? }`. Used by messaging, queues, the cache and the rate limit store. |
+| `RabbitMqConnectionOptions` | interface | `{ url, exchange?, prefetch?, heartbeat? }`. |
+| `PublishOptions`, `SubscribeOptions`, `Subscription`, `DeliveryHandler` | types | The `Transport` contract. |
+| `createEnvelope`, `encodeEnvelope`, `decodeEnvelope` | functions | Build, encode (with the size limit) and decode CloudEvents envelopes. |
+| `OutboxRelay` | class | Publishes what `megh_outbox` holds. Started by the app when `outbox` is set. |
+| `MemoryDedupeStore`, `RedisDedupeStore`, `DatabaseDedupeStore` | classes | Where processed message IDs are kept. |
+| `DedupeStore` | interface | `claim(group, id)`, `complete(group, id)`, `release(group, id)`. |
+| `LockStore` | interface | `{ name; acquire(key, ttlMs, owner): Promise<boolean> }`. Scheduler tick locks. |
+| `MemoryLockStore`, `DatabaseLockStore`, `RedisLockStore` | classes | The built-in lock stores. |
+| `MessagingStore`, `OutboxRecord`, `MessagingTable` | types | The database side of messaging, which Megh ORM provides. |
+| `setMessagingStore`, `getMessagingStore` | functions | Register or read the `MessagingStore`. Megh ORM registers one when it connects. |
+| `OUTBOX_TABLE`, `LOCKS_TABLE`, `DEDUPE_TABLE` | consts | `"megh_outbox"`, `"megh_locks"`, `"megh_dedupe"`. |
 
 ## Mail
 
@@ -769,7 +816,7 @@ Guide: [Mail](/advanced/mail).
 | `MailFake` | class | Returned by `Mailer.fake()`. `assertSent`, `assertNotSent`, `assertNothingSent`, `assertSentCount`, `assertQueued`, `assertNotQueued`, `assertNothingQueued`, `sentOf`, `queuedOf`, `sent`, `queued`, `restore`. |
 | `SentMail` | class | A recorded message: `mailer`, `mailable`, `message`, `delay`, `hasTo()`, `hasCc()`, `hasBcc()`, `hasFrom()`. |
 | `MailConfig` | interface | `{ default?, from?, mailers?, queue?, allowFileAccess?, allowUrlAccess?, attachmentRoot? }` for `useMail()`. URL attachments are off unless `allowUrlAccess` is `true`. |
-| `MailQueueConfig` | interface | `{ name?, adapter?, driver?, worker?, jobOptions? }`. |
+| `MailQueueConfig` | interface | `{ name?, transport?, sync?, redis?, worker?, jobOptions? }`. |
 | `MailerConfig` | type | One mailer's settings: `{ transport: "smtp" \| "sendgrid" \| "mailgun" \| "postmark" \| "resend" \| "failover" \| "log" \| "array", ... }`, or a `MailTransport`. |
 | `MailTransport` | interface | `{ send(message: MailMessage): Promise<{ messageId?, response? } \| void>; close?() }`. Implement it for your own mailer. |
 | `MailMessage` | interface | A built message: `from`, `to`, `cc`, `bcc`, `replyTo`, `subject`, `html?`, `text?`, `attachments`, `headers`. |
@@ -788,10 +835,10 @@ Guide: [Scheduler](/advanced/scheduler).
 | Export | Kind | Signature / description |
 | --- | --- | --- |
 | `ScheduledTask` | decorator | `@ScheduledTask()`. Mark a class as holding scheduled jobs and register it for DI. |
-| `Cron` | decorator | `@Cron(expression: string, options?: { name?, disabled?, timezone?, runOnInit? })`. Run the method on a cron expression (node-cron). |
-| `Interval` | decorator | `@Interval(ms: number, options?: { name?, disabled? })`. Run the method every `ms` milliseconds. |
-| `Timeout` | decorator | `@Timeout(ms: number, options?: { name?, disabled? })`. Run the method once, `ms` milliseconds after start. |
-| `MeghScheduler` | class | Runs the jobs of registered task classes: `addTaskClasses(tasks)`, `start()`, `stopAll()`. The application creates one for `useScheduler()`. |
+| `Cron` | decorator | `@Cron(expression: string, options?: { name?, disabled?, perInstance?, timezone?, runOnInit? })`. Run the method on a cron expression (node-cron), once per tick across replicas unless `perInstance`. |
+| `Interval` | decorator | `@Interval(ms: number, options?: { name?, disabled?, perInstance? })`. Run the method every `ms` milliseconds, once per period across replicas unless `perInstance`. |
+| `Timeout` | decorator | `@Timeout(ms: number, options?: { name?, disabled? })`. Run the method once, `ms` milliseconds after start, on each instance. |
+| `MeghScheduler` | class | Runs the jobs of registered task classes: `addTaskClasses(tasks)`, `start()`, `stopAll()`, `setLockStore(store)`. The application creates one for `useScheduler()`. |
 
 Register task classes with `app.useScheduler([...])`.
 
@@ -802,7 +849,7 @@ Guide: [Caching](/advanced/caching).
 | Export | Kind | Signature / description |
 | --- | --- | --- |
 | `CacheManager` | class | Key/value cache with tag invalidation, backed by memory or Redis. TTLs are in seconds. |
-| `CacheManagerOptions` | type | `CacheOptions` fields plus `redis?` (an ioredis client) and `sweepIntervalMs?`. |
+| `CacheManagerOptions` | type | `CacheOptions` fields (`provider?`, `redis?: RedisConnectionOptions`) plus `sweepIntervalMs?`. |
 
 ```ts
 CacheManager.configure(options?: CacheManagerOptions): void   // defaults for new instances
@@ -986,6 +1033,9 @@ Guide: [Testing](/advanced/testing).
 | `TestApplication` | interface | Test client: `get`, `post`, `put`, `patch`, `delete`, `options` take `(url, options?: InjectOptions)`; plus `getController(controller, deps?)`. |
 | `TestAppOptions` | type | `{ controllers: Constructor[] }`. |
 | `TestResponse` | type | The Fastify inject response, or a promise of it. |
+
+`Messaging.fake()` and `MessagingFake`, for asserting on events, messages and
+jobs, are under [Messaging](#messaging).
 
 ```ts
 MeghTest.createTestApplication(options: TestAppOptions): TestApplication

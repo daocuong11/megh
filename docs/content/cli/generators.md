@@ -407,8 +407,8 @@ npx megh make:worker Report --queue reports      # consumes "reports"
 
 `make:queue` writes `src/queues/order-export.queue.ts`: an `OrderExportQueue`
 that both adds jobs and handles them, with a payload type and one
-`@JobHandler('process')` method. `--queue` (`-q`) sets the queue name in Redis;
-it defaults to the kebab-case name.
+`@JobHandler('process')` method. `--queue` (`-q`) sets the queue name; it
+defaults to the kebab-case name.
 
 ```ts [src/queues/order-export.queue.ts]
 import { Job, JobHandler, MeghQueue, Queue } from '@meghjs/core';
@@ -433,10 +433,11 @@ export class OrderExportQueue extends MeghQueue<OrderExportPayload> {
 `make:worker` writes a `MeghWorkerBase` with `process()`, `onCompleted()` and
 `onFailed()`, for a queue another part of the system fills.
 
-Both print `app.useWorker([...])` if `src/app.ts` doesn't register the class,
-and `npm i bullmq ioredis` if the project doesn't depend on BullMQ. Redis
-defaults to `127.0.0.1:6379`; set `MEGH_QUEUE_DRIVER=memory` to run jobs
-without it. See [Queue](/advanced/queue).
+Both print `app.useWorker([...])` if `src/app.ts` doesn't register the class.
+If neither `.env` nor `.env.example` sets `MEGH_QUEUE_TRANSPORT` or
+`MEGH_MESSAGING_TRANSPORT`, they also remind you that jobs run in memory until
+you pick a transport: set `MEGH_QUEUE_TRANSPORT=redis` (or `rabbitmq`) and
+`MEGH_MESSAGING_URL` for production. See [Queue](/advanced/queue#transports).
 
 ## Scheduled tasks
 

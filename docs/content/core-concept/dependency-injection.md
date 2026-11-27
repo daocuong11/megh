@@ -128,23 +128,23 @@ library or a setting:
 
 ```ts [src/tokens.ts]
 import { Token } from '@meghjs/core';
-import type { Redis } from 'ioredis';
+import type Stripe from 'stripe';
 
-export const REDIS = new Token<Redis>('REDIS');
+export const STRIPE = new Token<Stripe>('STRIPE');
 ```
 
 ```ts [src/app.ts]
 import { MeghContainer } from '@meghjs/core';
-import Redis from 'ioredis';
-import { REDIS } from './tokens';
+import Stripe from 'stripe';
+import { STRIPE } from './tokens';
 
-MeghContainer.set(REDIS, new Redis(process.env.REDIS_URL));
+MeghContainer.set(STRIPE, new Stripe(process.env.STRIPE_SECRET_KEY!));
 ```
 
 ```ts
 @AppService
-export class RateLimiter {
-  private readonly redis = inject(REDIS); // typed as Redis
+export class BillingService {
+  private readonly stripe = inject(STRIPE); // typed as Stripe
 }
 ```
 

@@ -36,6 +36,7 @@ npm i -g @meghjs/cli
 | `make:view` | `m:v` | Create a `.megh.html` view (or `-c` component) in `views/` |
 | `make:test` | `m:t` | Create a unit test (`<name>.spec.ts`) for an existing file |
 | `make:migration` | `m:mig` | Create a database migration |
+| `make:messaging` | | Create the migration for the messaging tables (outbox, scheduler locks, dedupe) |
 | `make:seeder` | `m:sd` | Create a database seeder |
 | `make:factory` | `m:f` | Create a model factory with Faker values |
 | `migrate` | | Run pending migrations (`--seed` to seed afterwards) |
@@ -44,6 +45,7 @@ npm i -g @meghjs/cli
 | `migrate:reset` | | Undo every migration |
 | `migrate:refresh` | | Undo every migration, then run them all again (`--seed` too) |
 | `db:seed` | | Run the seeders (`--seeder <name>` for one) |
+| `messaging:failed` | | List messages that failed after their retries, or `retry` / `discard` them. See [Messaging](/advanced/messaging#retries-and-dead-letters) |
 | `scaffold:domain` | `sc:domain` | Create the tables and models (or resources) of a business domain |
 | `scaffold:auth` | `sc:auth` | Add sign-up and sign-in with JWTs and/or API keys, optionally with roles |
 | `scaffold:rbac` | `sc:rbac` | Add roles and permissions to an app's users |
@@ -52,7 +54,7 @@ npm i -g @meghjs/cli
 
 Every `make:*` command takes `-f` / `--force` to overwrite an existing file.
 The generators except `make:model` and the database ones (`make:migration`,
-`make:seeder`, `make:factory`) also write a unit test next to the file; pass
+`make:messaging`, `make:seeder`, `make:factory`) also write a unit test next to the file; pass
 `--notest` (or `-nt`) to skip it. See [Tests](/cli/generators#tests).
 `make:model` and `make:resource` also build the table from a
 [template](/cli/scaffold/templates) with `--template` or `--fields`.
@@ -62,7 +64,8 @@ The generators except `make:model` and the database ones (`make:migration`,
 | Page | Commands |
 |---|---|
 | [Generators](/cli/generators) | `make:resource`, `make:controller`, `make:service`, `make:model`, `sync:model`, `make:middleware`, `make:config`, `make:mail`, `make:event`, `make:listener`, `make:queue`, `make:worker`, `make:task`, `make:dto`, `make:class`, `make:test` |
-| [Database Commands](/cli/database) | `make:migration`, `migrate*`, `make:seeder`, `db:seed`, `make:factory` |
+| [Database Commands](/cli/database) | `make:migration`, `make:messaging`, `migrate*`, `make:seeder`, `db:seed`, `make:factory` |
+| [Messaging](/advanced/messaging#retries-and-dead-letters) | `messaging:failed` |
 | [Scaffold](/cli/scaffold/) | `--template`, `--fields`, `scaffold:domain`, `scaffold:auth`, `scaffold:rbac`, `template:list` |
 
 ## Version and info
