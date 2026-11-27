@@ -494,7 +494,7 @@ describe("app.useMail", () => {
 
 describe("queued mail", () => {
   const job = (id: string) => new MemoryQueue("mail").getJob(id);
-  const useQueue = (queue: MailConfig["queue"] = { driver: "memory" }) =>
+  const useQueue = (queue: MailConfig["queue"] = { transport: "memory" }) =>
     configure({ queue });
 
   afterEach(async () => {
@@ -525,7 +525,10 @@ describe("queued mail", () => {
 
   it("sends through the named mailer in the worker", async () => {
     const audit = new ArrayTransport();
-    configure({ queue: { driver: "sync" }, mailers: { audit } });
+    configure({
+      queue: { transport: "memory", sync: true },
+      mailers: { audit },
+    });
     await new Mailer().mailer("audit").to("a@x.io").queue(new WelcomeMail());
     expect(audit.messages).toHaveLength(1);
     expect(memory.messages).toHaveLength(0);
@@ -554,7 +557,7 @@ describe("queued mail", () => {
   });
 
   it("carries Buffer attachments through the job as base64", async () => {
-    useQueue({ driver: "sync" });
+    useQueue({ transport: "memory", sync: true });
     class InvoiceMail extends WelcomeMail {
       attachments() {
         return [
@@ -587,7 +590,7 @@ describe("queued mail", () => {
     configure({
       default: "flaky",
       mailers: { flaky },
-      queue: { driver: "sync" },
+      queue: { transport: "memory", sync: true },
     });
     const queued = await new Mailer().to("a@x.io").queue(new WelcomeMail());
     const done = (await job(queued.jobId!))!;
@@ -597,7 +600,7 @@ describe("queued mail", () => {
   });
 
   it("leaves jobs for another process with worker: false", async () => {
-    useQueue({ driver: "memory", worker: false });
+    useQueue({ transport: "memory", worker: false });
     const queued = await new Mailer().to("a@x.io").queue(new WelcomeMail());
     await new Promise((r) => setImmediate(r));
     expect(await (await job(queued.jobId!))!.getState()).toBe("waiting");
@@ -606,7 +609,12 @@ describe("queued mail", () => {
 
   it("uses the queue name and job options given", async () => {
     configure({
-      queue: { driver: "sync", name: "emails", jobOptions: { attempts: 5 } },
+      queue: {
+        transport: "memory",
+        sync: true,
+        name: "emails",
+        jobOptions: { attempts: 5 },
+      },
     });
     const queued = await new Mailer().to("a@x.io").queue(new WelcomeMail());
     const found = await new MemoryQueue("emails").getJob(queued.jobId!);

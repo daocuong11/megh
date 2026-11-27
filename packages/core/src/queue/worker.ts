@@ -4,28 +4,18 @@
  * @email xtrinsic96@gmail.com
  * @url https://github.com/xtareq
  */
-import type {
-  Job,
-  Worker as BullWorker,
-  WorkerOptions,
-  ConnectionOptions,
-} from "bullmq";
 import { Container, Injectable } from "../di";
-import { loadPackageFromClient } from "../common/utils/common-utils";
 import { internalLogger } from "../observability/internal-logger";
-import { MemoryWorker, QueueDriver, resolveQueueDriver } from "./memory-driver";
+import { createQueueBackend } from "./backends";
+import type { Job, QueueBackend, QueueTransportOptions } from "./types";
 
 const logger = internalLogger("worker");
 
-export interface WorkerConfig {
+export interface WorkerConfig extends QueueTransportOptions {
   /** Name of the queue this worker consumes. */
   queue: string;
-  /** Redis connection. Falls back to BullMQ's default when omitted. */
-  connection?: ConnectionOptions;
   /** How many jobs this worker processes at once. */
   concurrency?: number;
-  /** Any other BullMQ worker option. */
-  options?: Omit<WorkerOptions, "connection" | "concurrency">;
   /**
    * Whether `startRegisteredWorkers()` (called by the application at boot)
    * starts this worker. Defaults to `true`. Set `false` to start it only
@@ -34,8 +24,6 @@ export interface WorkerConfig {
    * The worker never starts on import.
    */
   autoStart?: boolean;
-  /** Backend. Defaults to `setQueueDriver()`, then `MEGH_QUEUE_DRIVER`, then `"bullmq"`. */
-  driver?: QueueDriver;
 }
 
 const WORKER_CONFIG = Symbol.for("megh:worker:config");
@@ -59,7 +47,7 @@ const workerRegistry = new Set<Function>();
  * ```
  */
 export abstract class MeghWorkerBase<T = any> {
-  protected worker?: BullWorker<T>;
+  protected backend?: QueueBackend<T>;
 
   /** Process a single job. */
   abstract process(job: Job<T>): Promise<any>;
@@ -78,7 +66,7 @@ export abstract class MeghWorkerBase<T = any> {
    * twice is a no-op.
    */
   start(): this {
-    if (this.worker) return this;
+    if (this.backend) return this;
 
     const config: WorkerConfig | undefined = (this.constructor as any)[
       WORKER_CONFIG
@@ -89,32 +77,24 @@ export abstract class MeghWorkerBase<T = any> {
       );
     }
 
-    const driver = resolveQueueDriver(config.driver);
     const processor = async (job: Job<T>) => this.process(job);
-
-    if (driver === "bullmq") {
-      const { Worker } =
-        loadPackageFromClient<typeof import("bullmq")>("bullmq");
-      this.worker = new Worker<T>(config.queue, processor, {
-        ...config.options,
-        connection: config.connection,
-        concurrency: config.concurrency,
-      } as WorkerOptions);
-    } else {
-      this.worker = new MemoryWorker(config.queue, processor as any, {
-        concurrency: config.concurrency,
-      }) as unknown as BullWorker<T>;
-    }
+    const backend = createQueueBackend<T>(
+      config.queue,
+      config,
+      config.transport !== undefined,
+    );
+    backend.startWorker(processor, config.concurrency);
+    this.backend = backend;
 
     const queue = config.queue;
-    this.worker.on("completed", (job, result) => {
+    backend.on("completed", (job: Job<T>, result: unknown) => {
       if (this.onCompleted)
         this.safeCall(
           () => this.onCompleted!(job as Job<T>, result),
           "onCompleted",
         );
     });
-    this.worker.on("failed", (job, err) => {
+    backend.on("failed", (job: Job<T> | undefined, err: Error) => {
       logger.error(
         {
           err,
@@ -131,7 +111,7 @@ export abstract class MeghWorkerBase<T = any> {
           "onFailed",
         );
     });
-    this.worker.on("error", (err) => {
+    backend.on("error", (err: Error) => {
       if (this.onError) this.safeCall(() => this.onError!(err), "onError");
       else
         logger.error(
@@ -143,15 +123,15 @@ export abstract class MeghWorkerBase<T = any> {
     return this;
   }
 
-  /** The underlying BullMQ worker, once started. */
-  getWorker(): BullWorker<T> | undefined {
-    return this.worker;
+  /** Whether the worker has started. */
+  isRunning(): boolean {
+    return !!this.backend;
   }
 
-  /** Stop consuming and release the Redis connection. */
+  /** Stop consuming and release the connection. */
   async close(): Promise<void> {
-    await this.worker?.close();
-    this.worker = undefined;
+    await this.backend?.close();
+    this.backend = undefined;
   }
 
   /** Run a lifecycle hook so neither a throw nor a rejection escapes. */
@@ -182,8 +162,8 @@ export abstract class MeghWorkerBase<T = any> {
  * (`startRegisteredWorkers()`), when passed to `app.useWorker([...])`, or on an
  * explicit `start()`, so configuration and DI are ready first.
  *
- * bullmq is an optional peer dependency and is loaded only when the worker
- * starts, so importing `@meghjs/core` never requires it.
+ * The transport comes from the config, then `setQueueTransport()`, then the
+ * environment, as for `MeghQueue`.
  */
 export function MeghWorker(config: WorkerConfig): ClassDecorator {
   return function (target: any) {
@@ -222,7 +202,7 @@ export function startRegisteredWorkers(): MeghWorkerBase[] {
     const config: WorkerConfig = (target as any)[WORKER_CONFIG];
     if (config?.autoStart === false) continue;
     const instance = Container.get(target as any) as MeghWorkerBase;
-    if (!instance.getWorker()) instance.start();
+    if (!instance.isRunning()) instance.start();
     started.push(instance);
   }
   return started;
