@@ -17,7 +17,7 @@ import {
   InjectOptions,
   LightMyRequestResponse,
 } from "fastify";
-import type { RedisOptions } from "ioredis";
+import type { RedisConnectionOptions } from "../messaging/types";
 import type { PluginOptions } from "../plugins/registry";
 import type { ViewEngine, ViewEngineOptions } from "../view";
 import type { RequestIdOptions } from "../observability/request-context";
@@ -127,7 +127,8 @@ export type AutoControllerOptions = {
 
 export type CacheOptions = {
   provider: "memory" | "redis";
-  redisOptions?: RedisOptions;
+  /** Redis connection, with `provider: "redis"`. Megh opens and closes it. */
+  redis?: RedisConnectionOptions;
 };
 
 /** Options for `app.run(port, options)`. */

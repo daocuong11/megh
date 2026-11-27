@@ -15,6 +15,25 @@ import {
   rateLimitIpKey,
 } from "./rate-limit";
 
+// The Redis store opens its own node-redis connection; fake the client.
+const fakeRedis = vi.hoisted(() => {
+  const state: any = { next: undefined };
+  state.make = (overrides: Record<string, any>) => {
+    state.next = {
+      isOpen: true,
+      on: vi.fn(),
+      connect: vi.fn(async () => undefined),
+      close: vi.fn(async () => undefined),
+      destroy: vi.fn(),
+      ...overrides,
+    };
+    return state.next;
+  };
+  state.createClient = vi.fn(() => state.next ?? state.make({}));
+  return state;
+});
+vi.mock("@redis/client", () => ({ createClient: fakeRedis.createClient }));
+
 @ApiController("/rl")
 class LimitedController {
   @Get("/")
@@ -450,28 +469,61 @@ describe("rate limits with URI versioning (#136)", () => {
 });
 
 describe("RedisRateLimitStore", () => {
-  it("counts with one script call per hit and resets with DEL", async () => {
+  beforeEach(() => {
+    fakeRedis.next = undefined;
+    fakeRedis.createClient.mockClear();
+  });
+
+  it("connects once, counts with one script call per hit, resets with DEL", async () => {
     const counts = new Map<string, number>();
-    const redis = {
+    const client = fakeRedis.make({
       eval: vi.fn(
-        async (_script: string, _n: number, key: string, windowMs: number) => {
+        async (
+          _script: string,
+          opts: { keys: string[]; arguments: string[] },
+        ) => {
+          const key = opts.keys[0];
           counts.set(key, (counts.get(key) ?? 0) + 1);
-          return [counts.get(key), windowMs - 10];
+          return [counts.get(key), Number(opts.arguments[0]) - 10];
         },
       ),
       del: vi.fn(async (key: string) => counts.delete(key)),
-    };
-    const store = new RedisRateLimitStore(redis, { prefix: "t:" });
+    });
+
+    const store = new RedisRateLimitStore(
+      { url: "redis://limits:6379" },
+      { prefix: "t:" },
+    );
     expect((await store.hit("ip", 1000)).count).toBe(1);
     const second = await store.hit("ip", 1000);
     expect(second.count).toBe(2);
     expect(second.resetAt).toBeGreaterThan(Date.now());
-    expect(redis.eval.mock.calls[0][2]).toBe("t:ip");
+    expect(client.eval.mock.calls[0][1]).toEqual({
+      keys: ["t:ip"],
+      arguments: ["1000"],
+    });
     await store.reset("ip");
-    expect(redis.del).toHaveBeenCalledWith("t:ip");
+    expect(client.del).toHaveBeenCalledWith("t:ip");
+
+    // One connection, opened lazily, with the URL given.
+    expect(fakeRedis.createClient).toHaveBeenCalledTimes(1);
+    expect(fakeRedis.createClient.mock.calls[0][0].url).toBe(
+      "redis://limits:6379",
+    );
+    expect(client.connect).toHaveBeenCalledTimes(1);
+
+    await store.close();
+    expect(client.close).toHaveBeenCalled();
   });
 
-  it("needs a client", () => {
-    expect(() => new RedisRateLimitStore(undefined as any)).toThrow(/ioredis/);
+  it("does not connect until the first hit", () => {
+    new RedisRateLimitStore({});
+    expect(fakeRedis.createClient).not.toHaveBeenCalled();
+  });
+
+  it("takes connection options, not a client or URL string", () => {
+    expect(() => new RedisRateLimitStore("redis://localhost" as any)).toThrow(
+      /connection options/,
+    );
   });
 });

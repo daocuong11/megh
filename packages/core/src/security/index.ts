@@ -18,6 +18,5 @@ export type {
   RateLimitStore,
   RateLimitHit,
   RateLimitWindow,
-  RedisEvalClient,
   MemoryRateLimitStoreOptions,
 } from "./rate-limit";
