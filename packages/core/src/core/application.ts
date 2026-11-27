@@ -44,6 +44,13 @@ import { AutoControllerOptions, IResponse } from "./types";
 
 import { CacheManager } from "../observability/cache";
 import { Mailer } from "../mail/mailer";
+import { Messaging } from "../messaging/bus";
+import type { MessagingConfig } from "../messaging/config";
+import {
+  getRegisteredListeners,
+  startListeners,
+  stopListeners,
+} from "../events/distributed";
 import type { MailConfig } from "../mail/config";
 import {
   HealthCheck,
@@ -134,6 +141,7 @@ export class MeghApplication implements IMeghApplication {
   private viewEngine: ViewEngine | undefined;
   private usesCache = false;
   private usesMail = false;
+  private usesMessaging = false;
   private usesSecurityHeaders = false;
   private usesCompression = false;
   private usesMethodOverride = false;
@@ -738,6 +746,25 @@ export class MeghApplication implements IMeghApplication {
   }
 
   /**
+   * Configure messaging: the transport distributed events (and, on RabbitMQ,
+   * queues) travel on. Without this call Megh reads `MEGH_MESSAGING_TRANSPORT`
+   * and `MEGH_MESSAGING_URL`, and falls back to the in-process memory transport.
+   *
+   *   app.useMessaging() // from the environment
+   *   app.useMessaging({ transport: "redis", url: process.env.REDIS_URL })
+   *   app.useMessaging({ transport: "rabbitmq", url: "amqps://...", retry: { retries: 5 } })
+   *
+   * Adds a `messaging` readiness check, and closes the transport on shutdown.
+   */
+  useMessaging(config: MessagingConfig = {}) {
+    this.assertNotStarted("useMessaging");
+    Messaging.configure(config);
+    this.usesMessaging = true;
+    this.health.add("messaging", () => Messaging.ping());
+    return this;
+  }
+
+  /**
    * Register queue workers.
    *
    * Resolving each class through the container is what starts it: `@Queue`
@@ -758,7 +785,7 @@ export class MeghApplication implements IMeghApplication {
     for (const worker of workers) {
       const instance = Container.get(worker) as any;
       // @MeghWorker({ autoStart: false }) defers starting until now.
-      if (typeof instance?.start === "function" && !instance.getWorker?.()) {
+      if (typeof instance?.start === "function" && !instance.isRunning?.()) {
         instance.start();
       }
       this._workers.push(instance);
@@ -931,6 +958,15 @@ export class MeghApplication implements IMeghApplication {
     // Stops every job and waits for runs already in progress.
     await this.scheduler.stopAll();
     await this._closeWorkers();
+    // Listeners first, so nothing is mid-delivery when the transport closes.
+    await stopListeners();
+    if (this.usesMessaging || Messaging.isConfigured) {
+      try {
+        await Messaging.close();
+      } catch (err) {
+        internalLogger("app").error({ err }, "Closing messaging failed");
+      }
+    }
     if (this.usesCache) {
       try {
         await CacheManager.close();
@@ -1087,10 +1123,18 @@ export class MeghApplication implements IMeghApplication {
 
     try {
       await this.finishStartup();
+      // @Listener classes: local ones join the in-process registry,
+      // distributed ones subscribe on the transport (and fail fast in
+      // production on a transport that can't reach other replicas).
+      if (getRegisteredListeners().length > 0) await startListeners();
+      // The database is connected by now (init hooks ran), so the relay can
+      // publish what an earlier run left in the outbox.
+      if (this.usesMessaging) Messaging.startOutboxRelay();
     } catch (err) {
       // Startup failed after the jobs started: stop them, or their timers
       // keep running (and the process alive) for an app that never served.
       await this.scheduler.stopAll();
+      await stopListeners();
       throw err;
     }
 
