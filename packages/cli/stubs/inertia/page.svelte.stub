@@ -1,0 +1,12 @@
+<script lang="ts">
+  // The props passed to Results.Inertia('{Component}', { ... }).
+  let props: Record<string, unknown> = $props();
+</script>
+
+<svelte:head>
+  <title>{Title}</title>
+</svelte:head>
+
+<main>
+  <h1>{Title}</h1>
+</main>

@@ -1,0 +1,17 @@
+{
+  // Editor settings for the frontend in views/. Vite builds it; the server's
+  // tsconfig.json does not include this folder.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "types": ["vite/client"{ExtraTypes}]
+  },
+  "include": ["**/*"]
+}

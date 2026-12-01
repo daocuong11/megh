@@ -5,7 +5,7 @@ import { SwcCompiler, isTestFile, isTsSource } from "../compiler";
 import { CliError } from "../errors";
 import { entryCandidates, projectLayout, resolveEntry } from "../utils/entry";
 import { c, tagged } from "../utils/log";
-import { findTsc, killTree, treeSpawnOptions } from "../utils/process";
+import { findTsc, findVite, findViteConfig, killTree, treeSpawnOptions } from "../utils/process";
 import { copyAssets, isAsset, readPackageJson, requireProjectRoot } from "../utils/project";
 
 export type ServeOptions = {
@@ -16,6 +16,11 @@ export type ServeOptions = {
   typeCheck?: boolean;
   /** Milliseconds to wait for more file events before rebuilding. Default 200. */
   debounce?: number;
+  /**
+   * Run `vite build --watch` alongside the server when the project has a
+   * vite.config (an Inertia frontend). Default true.
+   */
+  vite?: boolean;
 };
 
 const logServe = tagged("SERVE", c.cyan);
@@ -44,6 +49,7 @@ export async function serve(opts: ServeOptions = {}): Promise<void> {
   let app: ChildProcess | null = null;
   let stopping = false;
   let typeChecker: ChildProcess | null = null;
+  let viteBuilder: ChildProcess | null = null;
   const watchers: Array<{ close(): Promise<void> }> = [];
 
   console.log(c.bold(c.cyan("Megh development server")));
@@ -223,6 +229,39 @@ export async function serve(opts: ServeOptions = {}): Promise<void> {
     }
   }
 
+  // ── Frontend build ──────────────────────────────────────────────────────
+  // An Inertia frontend is built by Vite into public/build. The app reads the
+  // manifest per request, so a rebuild needs no server restart.
+  const viteConfig = opts.vite === false ? null : findViteConfig(root);
+  if (viteConfig) {
+    const vite = findVite(root);
+    if (!vite) {
+      logServe(c.yellow(`${path.basename(viteConfig)} found but Vite is not installed. Install dependencies to build the frontend.`));
+    } else {
+      logServe(`Building the frontend with Vite (${path.basename(viteConfig)}), watching for changes`);
+      viteBuilder = spawn(process.execPath, [vite, "build", "--watch"], {
+        cwd: root,
+        stdio: ["ignore", "pipe", "pipe"],
+        ...treeSpawnOptions,
+      });
+      const forward = (data: Buffer) => {
+        for (const raw of data.toString().split(/\r?\n/)) {
+          // Strip colors; Vite's per-file progress lines are noise here.
+          const line = raw.replace(/\u001b\[[0-9;]*m/g, "");
+          if (!line.trim() || /^(transforming|rendering chunks|computing gzip size)/.test(line.trim())) continue;
+          if (/^\s*(public\/build\/|dist\/)/.test(line)) continue;
+          const tag = /error/i.test(line) ? c.red("[VITE]") : c.dim("[VITE]");
+          console.log(`${tag} ${line.trim()}`);
+        }
+      };
+      viteBuilder.stdout?.on("data", forward);
+      viteBuilder.stderr?.on("data", forward);
+      viteBuilder.on("exit", (code) => {
+        if (!shuttingDown && code) logErr("VITE")(`vite build --watch exited with code ${code}.`);
+      });
+    }
+  }
+
   // ── Shutdown ────────────────────────────────────────────────────────────
   let shuttingDown = false;
   const shutdown = async (signal: string) => {
@@ -231,7 +270,7 @@ export async function serve(opts: ServeOptions = {}): Promise<void> {
     logServe(`Received ${signal}, shutting down...`);
     if (timer) clearTimeout(timer);
     await Promise.allSettled(watchers.map((w) => w.close()));
-    await Promise.allSettled([stopApp(), killTree(typeChecker, 1000)]);
+    await Promise.allSettled([stopApp(), killTree(typeChecker, 1000), killTree(viteBuilder, 1000)]);
     process.exit(0);
   };
   process.on("SIGINT", () => void shutdown("SIGINT"));

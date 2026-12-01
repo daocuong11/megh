@@ -1,0 +1,16 @@
+<script setup lang="ts">
+import { Head } from '@inertiajs/vue3';
+
+defineProps<{ message: string; appName: string }>();
+</script>
+
+<template>
+  <Head title="Home" />
+  <main>
+    <h1>{{ message }}</h1>
+    <p>
+      {{ appName }} renders this page with <code>Results.Inertia('Home', props)</code>.
+      Edit <code>views/pages/Home.vue</code> and the page updates.
+    </p>
+  </main>
+</template>

@@ -1,0 +1,13 @@
+import { Head } from '@inertiajs/react';
+
+// The props passed to Results.Inertia('{Component}', { ... }).
+type Props = Record<string, never>;
+
+export default function {Name}(_props: Props) {
+  return (
+    <main>
+      <Head title="{Title}" />
+      <h1>{Title}</h1>
+    </main>
+  );
+}
