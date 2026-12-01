@@ -8,6 +8,15 @@ import { Results } from "../http/results";
 import { ViewEngine, setViewEngine } from "../view";
 import { inertia } from "../inertia";
 import { Vite } from "./vite";
+import { megh } from "./plugin";
+
+function writeHot(content: string) {
+  fs.mkdirSync(buildDir, { recursive: true });
+  const file = path.join(buildDir, "hot");
+  fs.writeFileSync(file, content);
+  const t = new Date(Date.now() + Math.random() * 100000);
+  fs.utimesSync(file, t, t);
+}
 
 let tmp: string;
 let buildDir: string;
@@ -130,6 +139,121 @@ describe("Vite manifest", () => {
     });
     expect(vite.version()).not.toBe(first);
     expect(vite.tags(["frontend/app.ts"])).toContain("app-9.js");
+  });
+});
+
+describe("Vite dev server (HMR)", () => {
+  it("loads entries from the dev server while the hot file exists", () => {
+    writeManifest();
+    writeHot("http://localhost:5173\n");
+    const vite = new Vite({ buildDir });
+    expect(
+      vite.tags(["frontend/app.ts", "frontend/print.css"]).split("\n"),
+    ).toEqual([
+      "<script type=\"module\" src=\"http://localhost:5173/build/@vite/client\"></script>",
+      "<script type=\"module\" src=\"http://localhost:5173/build/frontend/app.ts\"></script>",
+      "<link rel=\"stylesheet\" href=\"http://localhost:5173/build/frontend/print.css\" />",
+    ]);
+    expect(vite.version()).toBe("hot");
+
+    // The dev server stopped: back to the build.
+    fs.rmSync(path.join(buildDir, "hot"));
+    expect(vite.tags(["frontend/app.ts"])).toContain("/build/assets/app-1.js");
+    expect(vite.version()).not.toBe("hot");
+  });
+
+  it("installs React Fast Refresh before a .tsx entry", () => {
+    writeHot("http://localhost:5173");
+    const tags = new Vite({ buildDir }).tags(["frontend/app.tsx"]).split("\n");
+    expect(tags[0]).toBe(
+      "<script type=\"module\">import { injectIntoGlobalHook } from \"http://localhost:5173/build/@react-refresh\";" +
+        "injectIntoGlobalHook(window);window.$RefreshReg$ = () => {};window.$RefreshSig$ = () => (type) => type;</script>",
+    );
+    expect(tags.slice(1)).toEqual([
+      "<script type=\"module\" src=\"http://localhost:5173/build/@vite/client\"></script>",
+      "<script type=\"module\" src=\"http://localhost:5173/build/frontend/app.tsx\"></script>",
+    ]);
+    expect(new Vite({ buildDir }).tags(["frontend/app.ts"])).not.toContain(
+      "react-refresh",
+    );
+  });
+
+  it("ignores the hot file in production", () => {
+    writeManifest();
+    writeHot("http://localhost:5173");
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const vite = new Vite({ buildDir });
+      expect(vite.tags(["frontend/app.ts"])).toContain(
+        "/build/assets/app-1.js",
+      );
+      expect(vite.version()).not.toBe("hot");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("needs no build while the dev server runs, and ignores a bad hot file", () => {
+    writeHot("http://127.0.0.1:5174/");
+    const vite = new Vite({ buildDir, base: "/assets/" });
+    expect(vite.tags(["frontend/app.ts"])).toContain(
+      "src=\"http://127.0.0.1:5174/assets/frontend/app.ts\"",
+    );
+    writeHot("javascript:alert(1)\"");
+    expect(() => vite.tags(["frontend/app.ts"])).toThrow(
+      /no dev server running/,
+    );
+  });
+
+  it("the megh() plugin configures the build and the dev server origin", () => {
+    const plugin = megh({ input: "frontend/app.ts" });
+    expect(plugin.config({})).toEqual({
+      base: "/build/",
+      publicDir: false,
+      build: {
+        outDir: "public/build",
+        emptyOutDir: true,
+        manifest: true,
+        rollupOptions: { input: ["frontend/app.ts"] },
+      },
+      server: { port: 5173, strictPort: true, origin: "http://localhost:5173" },
+    });
+    const custom = megh({
+      input: ["a.ts"],
+      buildDir: "dist/client",
+      base: "/assets/",
+    }).config({
+      server: { port: 6000, host: "127.0.0.1" },
+    });
+    expect(custom.server.origin).toBe("http://127.0.0.1:6000");
+    expect(custom.base).toBe("/assets/");
+    expect(() => megh({ input: [] })).toThrow(/at least one entry/);
+  });
+
+  it("the megh() plugin writes the hot file while the dev server listens", () => {
+    let listening = () => {};
+    let close = () => {};
+    const exitHandlers = process.listeners("exit").length;
+    megh({ input: "frontend/app.ts", buildDir }).configureServer({
+      config: { root: tmp, server: { origin: "http://localhost:5173" } },
+      httpServer: {
+        once: (_e, cb) => (listening = cb),
+        on: (_e, cb) => (close = cb),
+      },
+    });
+    listening();
+    expect(fs.readFileSync(path.join(buildDir, "hot"), "utf8")).toBe(
+      "http://localhost:5173",
+    );
+    close();
+    expect(fs.existsSync(path.join(buildDir, "hot"))).toBe(false);
+    // Drop the process handlers the plugin added.
+    for (const l of process.listeners("exit").slice(exitHandlers))
+      process.removeListener("exit", l);
+    for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+      const ls = process.listeners(sig);
+      process.removeListener(sig, ls[ls.length - 1]);
+    }
   });
 });
 

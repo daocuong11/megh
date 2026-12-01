@@ -7,6 +7,7 @@ import { requestContext } from "../observability/request-context";
 import { TemplateError } from "../view/errors";
 import { escapeHtml } from "../view/runtime";
 import { VITE_CONTEXT_KEY } from "./key";
+import { HOT_FILE } from "./plugin";
 
 export type ViteOptions = {
   /** Vite's `build.outDir`, relative to the working directory. Defaults to `"public/build"`. */
@@ -40,7 +41,9 @@ export class Vite {
   readonly manifestPath: string;
   readonly entries: string[];
   readonly serve: boolean;
+  readonly hotPath: string;
   private cached?: { mtimeMs: number; manifest: Manifest; version: string };
+  private hotCache?: { mtimeMs: number; origin: string | null };
 
   constructor(options: ViteOptions = {}) {
     const {
@@ -57,6 +60,7 @@ export class Vite {
     this.buildDir = path.resolve(buildDir);
     this.base = base.endsWith("/") ? base : base + "/";
     this.manifestPath = path.join(this.buildDir, ".vite", "manifest.json");
+    this.hotPath = path.join(this.buildDir, HOT_FILE);
     this.entries = Array.isArray(entry) ? entry : [entry];
     this.serve = serve;
   }
@@ -79,14 +83,68 @@ export class Vite {
     return this.cached;
   }
 
-  /** A hash of the current build; `""` before the first build. */
+  /**
+   * The Vite dev server's origin while it runs (the `megh()` plugin writes it
+   * to `<buildDir>/hot`), else null.
+   */
+  hot(): string | null {
+    // A hot file left behind must never point production pages at a dev server.
+    if (process.env.NODE_ENV === "production") return null;
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(this.hotPath);
+    } catch {
+      return null;
+    }
+    if (this.hotCache?.mtimeMs !== stat.mtimeMs) {
+      const origin = fs
+        .readFileSync(this.hotPath, "utf8")
+        .trim()
+        .replace(/\/$/, "");
+      this.hotCache = {
+        mtimeMs: stat.mtimeMs,
+        origin: /^https?:\/\/[^\s"'<>]+$/.test(origin) ? origin : null,
+      };
+    }
+    return this.hotCache.origin;
+  }
+
+  /**
+   * A hash of the current build; `"hot"` while the dev server runs (it
+   * updates pages itself); `""` before the first build.
+   */
   version(): string {
+    if (this.hot()) return "hot";
     return this.load()?.version ?? "";
   }
 
-  /** Is there a build to serve? */
+  /** Is there a build, or a dev server, to load from? */
   built(): boolean {
-    return this.load() !== null;
+    return this.hot() !== null || this.load() !== null;
+  }
+
+  /** Tags loading `entries` from the dev server, with Vite's HMR client. */
+  private hotTags(origin: string, entries: string[]): string {
+    const url = (file: string) => escapeHtml(origin + this.base + file);
+    // React Fast Refresh needs its runtime installed before any component
+    // module runs; an entry can't guarantee that (Vite hoists eager globs),
+    // so it goes in its own module script, which runs first.
+    const react = entries.some((entry) => /\.[jt]sx$/.test(entry))
+      ? [
+          `<script type="module">import { injectIntoGlobalHook } from "${url("@react-refresh")}";` +
+            "injectIntoGlobalHook(window);window.$RefreshReg$ = () => {};" +
+            "window.$RefreshSig$ = () => (type) => type;</script>",
+        ]
+      : [];
+    return [
+      ...react,
+      `<script type="module" src="${url("@vite/client")}"></script>`,
+      ...entries.map((entry) =>
+        /\.(css|scss|sass|less|styl|stylus|pcss|postcss)$/.test(entry)
+          ? `<link rel="stylesheet" href="${url(entry)}" />`
+          : `<script type="module" src="${url(entry)}"></script>`,
+      ),
+    ].join("\n");
   }
 
   /**
@@ -99,10 +157,13 @@ export class Vite {
         "@vite needs an entry, e.g. @vite('frontend/app.ts'), or useVite({ entry }).",
       );
     }
+    const origin = this.hot();
+    if (origin) return this.hotTags(origin, entries);
     const loaded = this.load();
     if (!loaded) {
       throw new TemplateError(
-        `No Vite build at ${this.manifestPath}. Run \`vite build\` (\`megh serve\` runs it for you).`,
+        `No Vite build at ${this.manifestPath} and no dev server running. ` +
+          "Start `megh serve` (it runs Vite), or run `vite build`.",
       );
     }
     const { manifest } = loaded;
