@@ -20,6 +20,21 @@ Megh implements the server side of the
 `@meghjs/core` does not depend on any frontend package. Your app installs the
 Inertia client and a bundler, as in any Inertia app.
 
+## Quick start
+
+The CLI creates a working Inertia app with Vite and your choice of framework:
+
+```sh
+npx @meghjs/cli new myapp --inertia          # Vue (default)
+npx @meghjs/cli new myapp --inertia react    # or svelte
+cd myapp
+npm run start:dev                            # also builds views/ with Vite
+npx megh make:page Users/Show                # views/pages/Users/Show.vue
+```
+
+See [`new --inertia`](/cli/basic#application) for the files it
+writes. The rest of this page explains the parts.
+
 ## Setup
 
 ```ts [app.ts]

@@ -34,6 +34,7 @@ npm i -g @meghjs/cli
 | `make:dto` | `m:dto` | Create a DTO in `src/dtos/` |
 | `make:class` | `m:cls` | Create a plain class in `src/classes/` |
 | `make:view` | `m:v` | Create a `.megh.html` view (or `-c` component) in `views/` |
+| `make:page` | `m:p` | Create an Inertia page (Vue, React or Svelte) in `views/pages/` |
 | `make:test` | `m:t` | Create a unit test (`<name>.spec.ts`) for an existing file |
 | `make:migration` | `m:mig` | Create a database migration |
 | `make:seeder` | `m:sd` | Create a database seeder |
@@ -107,6 +108,31 @@ and a `HomeController` that renders it with `Results.View('pages.home', ...)`.
 Add more pages with [`make:view`](/cli/generators#view). See
 [Views](/advanced/views). `--mvc` can't be combined with `--minimal`.
 
+For a single-page app with [Inertia.js](/advanced/inertia), pass `--inertia`
+and optionally the frontend framework (`vue` by default, `react` or `svelte`):
+
+```sh
+npx @meghjs/cli new myapp --inertia          # Vue
+npx @meghjs/cli new myapp --inertia react
+```
+
+It sets up `useSession()`, `useViews()`, `useInertia()` and static files for
+the Vite build in `src/app.ts`, and adds:
+
+- `views/app.megh.html`: the HTML document, with `@inertia`
+- `views/app.ts` (`app.tsx` for React): the Inertia client entry
+- `views/pages/Home.vue` (`.tsx`, `.svelte`): the page `HomeController`
+  returns with `Results.Inertia('Home', ...)`
+- `vite.config.mts`, which builds `views/` into `public/build`
+- `src/vite.ts`, which reads the Vite manifest for asset URLs and the
+  Inertia asset version
+- a random `SESSION_SECRET` in `.env`
+
+`megh serve` builds the frontend too (see below), and `npm run build` runs
+`vite build` before `megh build`. Add pages with
+[`make:page`](/cli/generators#inertia-page). `--inertia` can't be combined
+with `--minimal` or `--mvc`.
+
 The project also gets an `AGENTS.md`: instructions for coding agents such as
 Claude Code, Codex, Cursor and Copilot. It lists the project's commands, where
 code goes, and the Megh rules that compile cleanly but fail at runtime
@@ -133,6 +159,13 @@ npx megh serve
 
 Compiles `src/` with SWC into `dist/`, starts the app and restarts it on change.
 The entry point comes from `megh.entry` in `package.json`, falling back to `main`.
+
+When the project has a `vite.config` file (as an `--inertia` project does),
+`serve` also runs `vite build --watch`, so changes in `views/` are rebuilt
+into `public/build`. Its output is prefixed `[VITE]`. The server doesn't
+restart for frontend changes: the app reads the new manifest on the next
+request. Then the Inertia client sees a new asset version and loads the
+page again. Pass `--no-vite` to run Vite yourself.
 
 ## Build
 
