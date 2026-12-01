@@ -94,6 +94,7 @@ import {
   type InertiaOptions,
   type InertiaSharedProp,
 } from "../inertia/protocol";
+import { Vite, installVite, type ViteOptions } from "../vite/vite";
 import {
   isTypeScriptRuntime,
   resolveSourceDir,
@@ -158,6 +159,7 @@ export class MeghApplication implements IMeghApplication {
   private pluginNames: string[] = [];
   private viewEngine: ViewEngine | undefined;
   private inertia: InertiaConfig | undefined;
+  private vite: Vite | undefined;
   private usesCache = false;
   private usesMail = false;
   private usesSecurityHeaders = false;
@@ -692,6 +694,35 @@ export class MeghApplication implements IMeghApplication {
     this.viewEngine =
       options instanceof ViewEngine ? options : new ViewEngine(options);
     setViewEngine(this.viewEngine);
+    return this;
+  }
+
+  /**
+   * Use a frontend built by Vite into `public/build`: serves the build at
+   * `/build/`, and `@vite('frontend/app.ts')` in a view prints the entry's
+   * `<link>` and `<script>` tags from the build manifest. A new build is
+   * picked up without a restart, and `useInertia()` takes its version from it.
+   *
+   *   app.useVite();
+   *   app.useVite({ buildDir: "dist/client", base: "/assets/" });
+   *
+   * The options must match `build.outDir` and `base` in vite.config.
+   */
+  useVite(options: ViteOptions = {}) {
+    this.assertNotStarted("useVite");
+    if (this.vite) {
+      throw new SystemUseError("[Megh] useVite() is already on.");
+    }
+    this.vite = new Vite(options);
+    installVite(this.fastify, this.vite);
+    if (this.vite.serve) {
+      this.fastify.register(requireStatic(), {
+        root: this.vite.buildDir,
+        prefix: this.vite.base,
+        // Leave reply.sendFile to an app's own useStaticFiles().
+        decorateReply: false,
+      });
+    }
     return this;
   }
 

@@ -21,6 +21,7 @@ import type { RedisOptions } from "ioredis";
 import type { PluginOptions } from "../plugins/registry";
 import type { ViewEngine, ViewEngineOptions } from "../view";
 import type { InertiaOptions, InertiaSharedProp } from "../inertia/protocol";
+import type { ViteOptions } from "../vite/vite";
 import type { RequestIdOptions } from "../observability/request-context";
 import type { HealthCheck, HealthOptions } from "../observability/health";
 import type { VersioningOptions } from "../http/versioning";
@@ -182,6 +183,8 @@ export interface IMeghApplication {
   useStaticFiles: (options: any) => this;
   /** Configure the view engine used by `Results.View()`. */
   useViews: (options?: ViewEngineOptions | ViewEngine) => this;
+  /** Serve a Vite build and print its tags with `@vite` in views. */
+  useVite: (options?: ViteOptions) => this;
   /** Serve Inertia.js pages returned with `Results.Inertia()`. */
   useInertia: (options?: InertiaOptions) => this;
   /** A prop every Inertia page gets; route props with the same name win. */

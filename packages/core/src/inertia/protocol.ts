@@ -5,6 +5,7 @@ import type { ErrorContext } from "../errors/exception-filter";
 import { sessionOf, type MeghSession } from "../http/session";
 import { getViewEngine } from "../view/engine";
 import { HtmlString } from "../view/runtime";
+import { viteOf } from "../vite/vite";
 import type { InertiaProp, InertiaResult } from "./result";
 
 export type InertiaOptions = {
@@ -16,7 +17,8 @@ export type InertiaOptions = {
    * The asset version, e.g. a hash of the frontend build manifest. When the
    * client's version differs, an Inertia GET gets a 409 and the browser
    * reloads the page. A function is called once per request; it must return
-   * the same value for the whole deployment. Defaults to `""` (no checks).
+   * the same value for the whole deployment. Defaults to the build's version
+   * when `app.useVite()` is on, else `""` (no checks).
    */
   version?: string | (() => string | Promise<string>);
 };
@@ -54,11 +56,11 @@ const versions = new WeakMap<FastifyRequest, string>();
 export class InertiaConfig {
   readonly rootView: string;
   readonly rootId: string;
-  private readonly version: NonNullable<InertiaOptions["version"]>;
+  private readonly version: InertiaOptions["version"];
   private readonly shared = new Map<string, InertiaSharedProp>();
 
   constructor(options: InertiaOptions = {}) {
-    const { rootView = "app", rootId = "app", version = "" } = options;
+    const { rootView = "app", rootId = "app", version } = options;
     if (typeof rootView !== "string" || rootView === "") {
       throw new SystemUseError(
         "[Megh] useInertia() rootView must be a view name.",
@@ -69,7 +71,11 @@ export class InertiaConfig {
         `[Megh] useInertia() rootId must be a simple element id such as "app"; got ${JSON.stringify(rootId)}.`,
       );
     }
-    if (typeof version !== "string" && typeof version !== "function") {
+    if (
+      version !== undefined &&
+      typeof version !== "string" &&
+      typeof version !== "function"
+    ) {
       throw new SystemUseError(
         "[Megh] useInertia() version must be a string or a function returning one.",
       );
@@ -91,7 +97,11 @@ export class InertiaConfig {
     const known = versions.get(request);
     if (known !== undefined) return known;
     const value =
-      typeof this.version === "function" ? await this.version() : this.version;
+      this.version === undefined
+        ? (viteOf(request.server)?.version() ?? "")
+        : typeof this.version === "function"
+          ? await this.version()
+          : this.version;
     const version = value == null ? "" : String(value);
     versions.set(request, version);
     return version;
