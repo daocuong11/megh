@@ -15,7 +15,7 @@ const MANIFEST = path.join(process.cwd(), 'public', 'build', '.vite', 'manifest.
 export function loadAssets(): Assets | null {
   if (!fs.existsSync(MANIFEST)) return null;
   const raw = fs.readFileSync(MANIFEST, 'utf8');
-  const entry = JSON.parse(raw)['client/app.ts'];
+  const entry = JSON.parse(raw)['views/app.ts'];
   return {
     js: `/build/${entry.file}`,
     css: (entry.css ?? []).map((f: string) => `/build/${f}`),

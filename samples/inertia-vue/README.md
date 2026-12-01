@@ -16,7 +16,7 @@ the official [Inertia.js](https://inertiajs.com) client. It shows:
 
 ```bash
 npm install
-npm run build:client   # Vite builds client/ into public/build
+npm run build:client   # Vite builds views/app.ts into public/build
 npm run start:dev      # http://localhost:4000
 npm run test:e2e
 ```
@@ -33,8 +33,8 @@ pick up a new asset version.
 | `src/assets.ts`                | Reads the Vite manifest: asset URLs and the version     |
 | `src/controllers/`             | Routes returning `Results.Inertia(...)` and redirects   |
 | `views/app.megh.html`          | The root view                                           |
-| `client/app.ts`                | `createInertiaApp()` for Vue                            |
-| `client/pages/`                | Page components, named like `Contacts/Index`            |
+| `views/app.ts`                 | `createInertiaApp()` for Vue                            |
+| `views/pages/`                 | Page components, named like `Contacts/Index`            |
 
 See the [Inertia.js guide](../../docs/content/advanced/inertia.md) for the
 API and the list of supported protocol features.

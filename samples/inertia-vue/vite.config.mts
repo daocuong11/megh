@@ -10,6 +10,6 @@ export default defineConfig({
     outDir: 'public/build',
     emptyOutDir: true,
     manifest: true,
-    rollupOptions: { input: 'client/app.ts' },
+    rollupOptions: { input: 'views/app.ts' },
   },
 });
