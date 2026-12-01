@@ -28,24 +28,36 @@ The CLI creates a working Inertia app with Vite and your choice of framework:
 npx @meghjs/cli new myapp --inertia          # Vue (default)
 npx @meghjs/cli new myapp --inertia react    # or svelte
 cd myapp
-npm run start:dev                            # also builds views/ with Vite
-npx megh make:page Users/Show                # views/pages/Users/Show.vue
+npm run start:dev                            # also builds frontend/ with Vite
+npx megh make:page Users/Show                # frontend/pages/Users/Show.vue
 ```
 
-See [`new --inertia`](/cli/basic#application) for the files it
-writes. The rest of this page explains the parts.
+For an existing project, `npx megh add inertia [vue|react|svelte]` makes the
+same changes. See [`megh add`](/cli/basic#add-to-a-project). The rest of this
+page explains the parts.
+
+## Project layout
+
+```
+src/                  server code: controllers, services, app.ts
+views/app.megh.html   the HTML document for first visits (a server template)
+frontend/             browser code, built by Vite
+├── app.ts            createInertiaApp() (app.tsx for React)
+├── css/
+└── pages/            page components: Results.Inertia('Users/Show') → pages/Users/Show.vue
+public/build/         Vite's output (generated, not committed)
+```
+
+`views/` holds only `.megh.html` templates and `frontend/` only browser code.
+The [Vite](/advanced/vite) page covers `frontend/` and the build.
 
 ## Setup
 
 ```ts [app.ts]
-import path from "path";
-
-app.useSession({ secret: process.env.SESSION_SECRET }); // for errors and flash
-app.useViews({ root: path.join(process.cwd(), "views") });
-app.useInertia({
-  rootView: "app", // views/app.megh.html
-  version: buildHash, // e.g. a hash of the Vite manifest
-});
+app.useSession(); // validation errors and flash messages; SESSION_SECRET in .env
+app.useViews(); // views/app.megh.html
+app.useVite(); // serves public/build and provides @vite
+app.useInertia();
 app.shareInertia("appName", "My App");
 ```
 
@@ -53,23 +65,22 @@ app.shareInertia("appName", "My App");
 | ---------- | ------- | --------------------------------------------------------------------------------- |
 | `rootView` | `"app"` | View holding the HTML document for first visits                                   |
 | `rootId`   | `"app"` | `id` of the element the client mounts on. Must match `id` in `createInertiaApp()` |
-| `version`  | `""`    | Asset version, a string or a function returning one. `""` turns version checks off |
+| `version`  | the Vite build's version with `useVite()`, else `""` | Asset version, a string or a function returning one. `""` turns version checks off |
 
 The configuration belongs to the application. It is not global, so two apps
 in one process can use different settings.
 
 ## The root view
 
-The root view is a normal Megh view. It loads your built JavaScript and CSS,
-and `@inertia` prints the page data and the mount element:
+The root view is a normal Megh view. `@vite` loads the built JavaScript and
+CSS, and `@inertia` prints the page data and the mount element:
 
 ```html [views/app.megh.html]
 <!doctype html>
 <html>
   <head>
     <meta charset="utf-8" />
-    <link rel="stylesheet" href="{{ assets.css }}" />
-    <script type="module" src="{{ assets.js }}"></script>
+    @vite('frontend/app.ts')
   </head>
   <body>
     @inertia
@@ -190,21 +201,21 @@ other clients, and after `POST`, are unchanged.
 
 ## Asset versioning
 
-Set `version` to something that changes with each frontend build, such as a
-hash of the Vite manifest. On an Inertia `GET` whose `X-Inertia-Version`
-differs from it, Megh answers `409 Conflict` with
+With `app.useVite()`, the asset version is a hash of the Vite build manifest,
+so it changes with every frontend build. On an Inertia `GET` whose
+`X-Inertia-Version` differs from it, Megh answers `409 Conflict` with
 `X-Inertia-Location: <current URL>`. The client then loads that URL as a
 full page, so open tabs pick up the new assets. Flashed session data is kept
 for that reload.
 
+Without Vite, or to use your own value, pass `version`:
+
 ```ts
-const raw = fs.readFileSync("public/build/.vite/manifest.json", "utf8");
-const version = createHash("sha256").update(raw).digest("hex").slice(0, 16);
-app.useInertia({ version });
+app.useInertia({ version: process.env.BUILD_ID });
+app.useInertia({ version: () => readBuildId() }); // called once per request
 ```
 
-A function is called once per request. It must return the same value
-throughout a deployment.
+The version must stay the same throughout a deployment.
 
 ## Caching
 

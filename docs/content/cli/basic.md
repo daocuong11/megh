@@ -16,6 +16,7 @@ npm i -g @meghjs/cli
 | Command | Alias | Description |
 |---------|-------|-------------|
 | `new` | | Create a new application |
+| `add` | | Add views, a Vite frontend or Inertia to an existing project |
 | `serve` | | Start the dev server with watch + rebuild |
 | `build` | | Compile using `tsconfig.build.json` |
 | `make:model` | `m:m` | Create a model: a plain class, a MeghORM model with `--orm` (columns from its migrations), or a TypeORM entity with `--typeorm` |
@@ -34,7 +35,7 @@ npm i -g @meghjs/cli
 | `make:dto` | `m:dto` | Create a DTO in `src/dtos/` |
 | `make:class` | `m:cls` | Create a plain class in `src/classes/` |
 | `make:view` | `m:v` | Create a `.megh.html` view (or `-c` component) in `views/` |
-| `make:page` | `m:p` | Create an Inertia page (Vue, React or Svelte) in `views/pages/` |
+| `make:page` | `m:p` | Create an Inertia page (Vue, React or Svelte) in `frontend/pages/` |
 | `make:test` | `m:t` | Create a unit test (`<name>.spec.ts`) for an existing file |
 | `make:migration` | `m:mig` | Create a database migration |
 | `make:seeder` | `m:sd` | Create a database seeder |
@@ -116,22 +117,55 @@ npx @meghjs/cli new myapp --inertia          # Vue
 npx @meghjs/cli new myapp --inertia react
 ```
 
-It sets up `useSession()`, `useViews()`, `useInertia()` and static files for
-the Vite build in `src/app.ts`, and adds:
+It adds `useViews()`, `useVite()`, `useSession()` and `useInertia()` to
+`src/app.ts`, and:
 
-- `views/app.megh.html`: the HTML document, with `@inertia`
-- `views/app.ts` (`app.tsx` for React): the Inertia client entry
-- `views/pages/Home.vue` (`.tsx`, `.svelte`): the page `HomeController`
+- `views/app.megh.html`: the HTML document, with `@vite` and `@inertia`
+- `frontend/app.ts` (`app.tsx` for React): the Inertia client entry
+- `frontend/pages/Home.vue` (`.tsx`, `.svelte`): the page `HomeController`
   returns with `Results.Inertia('Home', ...)`
-- `vite.config.mts`, which builds `views/` into `public/build`
-- `src/vite.ts`, which reads the Vite manifest for asset URLs and the
-  Inertia asset version
+- `frontend/css/app.css` and `frontend/tsconfig.json`
+- `vite.config.mts`, which builds `frontend/` into `public/build`
 - a random `SESSION_SECRET` in `.env`
 
 `megh serve` builds the frontend too (see below), and `npm run build` runs
 `vite build` before `megh build`. Add pages with
 [`make:page`](/cli/generators#inertia-page). `--inertia` can't be combined
 with `--minimal` or `--mvc`.
+
+`--mvc` and `--inertia` run the same steps as [`megh add`](#add-to-a-project),
+so a project created plain and upgraded later ends up the same.
+
+## Add to a project
+
+Start small and add layers as the app grows. Each step only adds files and
+setup. It never moves your code:
+
+```sh
+npx megh add views              # server-rendered .megh.html in views/
+npx megh add vite               # browser code in frontend/, built by Vite
+npx megh add inertia [vue|react|svelte]   # Inertia pages in frontend/pages/ (adds vite)
+```
+
+| Command | Adds |
+| --- | --- |
+| `add views` | `views/layouts/app.megh.html`, `useViews()` and `useMethodOverride()` |
+| `add vite` | `frontend/` (`app.ts`, `css/`, `tsconfig.json`), `vite.config.mts`, `useVite()`, `vite` and `@fastify/static`, `public/build/` in `.gitignore`. A layout gets `@vite('frontend/app.ts')` |
+| `add inertia` | Vite if missing, the framework's packages and Vite plugin, `frontend/app.ts` (the Inertia entry), `frontend/pages/Home`, `views/app.megh.html`, `useViews()`, `useSession()` (with `SESSION_SECRET`), `useInertia()` |
+
+Setup goes into `src/app.ts` before `app.useControllers(...)`, or before the
+first route in a minimal app. The commands are safe to run again: what's
+already there is kept, and nothing changes the second time.
+
+Files Megh generated, such as the plain `frontend/app.ts` and
+`vite.config.mts` from `add vite`, are replaced when you haven't edited
+them. A `vite.config` you changed is patched in place (plugin and entry
+added). A `frontend/app.ts` with your code is never overwritten: move it, or
+pass `--force`.
+
+Changes to existing files are shown as a diff before they're kept. Pass
+`-y` to skip the prompt, or `--dry-run` to only see them. Run your package
+manager's install afterwards when dependencies were added.
 
 The project also gets an `AGENTS.md`: instructions for coding agents such as
 Claude Code, Codex, Cursor and Copilot. It lists the project's commands, where
@@ -160,9 +194,9 @@ npx megh serve
 Compiles `src/` with SWC into `dist/`, starts the app and restarts it on change.
 The entry point comes from `megh.entry` in `package.json`, falling back to `main`.
 
-When the project has a `vite.config` file (as an `--inertia` project does),
-`serve` also runs `vite build --watch`, so changes in `views/` are rebuilt
-into `public/build`. Its output is prefixed `[VITE]`. The server doesn't
+When the project has a `vite.config` file (after `megh add vite` or
+`add inertia`), `serve` also runs `vite build --watch`, so changes in
+`frontend/` are rebuilt into `public/build`. Its output is prefixed `[VITE]`. The server doesn't
 restart for frontend changes: the app reads the new manifest on the next
 request. Then the Inertia client sees a new asset version and loads the
 page again. Pass `--no-vite` to run Vite yourself.

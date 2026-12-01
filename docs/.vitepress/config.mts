@@ -49,6 +49,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Caching', link: '/advanced/caching' },
       { text: 'File Uploads', link: '/advanced/file-uploads' },
       { text: 'Views', link: '/advanced/views' },
+      { text: 'Vite', link: '/advanced/vite' },
       { text: 'Inertia.js', link: '/advanced/inertia' },
       { text: 'Sessions', link: '/advanced/sessions' },
       { text: 'Logging', link: '/advanced/logging' },

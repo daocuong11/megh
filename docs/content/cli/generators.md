@@ -371,15 +371,15 @@ npx megh m:p Users/Show
 ```
 
 Writes an [Inertia](/advanced/inertia) page component to
-`views/pages/Users/Show.vue`, which you render with
+`frontend/pages/Users/Show.vue`, which you render with
 `Results.Inertia('Users/Show', props)`. Each part of the name becomes
 PascalCase. The framework comes from the Inertia client in `package.json`:
 
 | Client in `package.json` | File |
 |--------------------------|------|
-| `@inertiajs/vue3` | `views/pages/Users/Show.vue` |
-| `@inertiajs/react` | `views/pages/Users/Show.tsx` |
-| `@inertiajs/svelte` | `views/pages/Users/Show.svelte` |
+| `@inertiajs/vue3` | `frontend/pages/Users/Show.vue` |
+| `@inertiajs/react` | `frontend/pages/Users/Show.tsx` |
+| `@inertiajs/svelte` | `frontend/pages/Users/Show.svelte` |
 
 | Option | Effect |
 |--------|--------|
