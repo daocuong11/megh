@@ -1,22 +1,18 @@
-import path from 'path';
 import { Megh, type MeghSession } from '@meghjs/core';
-import { loadAssets } from './assets';
 import { ContactsController } from './controllers/contacts.controller';
 
 const app = Megh.createApplication();
-const assets = loadAssets();
 
+// Sessions carry validation errors and flash messages to the next page.
 app.useSession({
   secret: process.env.SESSION_SECRET ?? 'dev-only-session-secret-change-me-0123456789',
 });
-app.useStaticFiles({
-  root: path.join(process.cwd(), 'public', 'build'),
-  prefix: '/build/',
-});
-app.useViews({ root: path.join(process.cwd(), 'views') });
-app.getViews().share('assets', assets);
-
-app.useInertia({ rootView: 'app', version: assets?.version ?? '' });
+// views/app.megh.html is the HTML document for first visits.
+app.useViews();
+// The frontend/ build (public/build) at /build/, and @vite in views.
+app.useVite();
+// The asset version comes from the Vite build: open tabs reload after a new one.
+app.useInertia();
 app.shareInertia('appName', 'Megh Contacts');
 // A function, so it runs per request: each visitor sees only their own flash.
 app.shareInertia('flash', ({ session }: { session?: MeghSession }) => ({

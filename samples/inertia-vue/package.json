@@ -5,8 +5,7 @@
   "description": "Megh + Inertia.js + Vue: a server-driven single-page app",
   "main": "dist/serve.js",
   "scripts": {
-    "build:client": "vite build",
-    "watch:client": "vite build --watch",
+    "build:frontend": "vite build",
     "start:dev": "megh serve",
     "build": "vite build && megh build",
     "start": "megh start",

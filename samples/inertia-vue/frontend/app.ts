@@ -1,6 +1,6 @@
 import { createApp, h, type DefineComponent } from 'vue';
 import { createInertiaApp } from '@inertiajs/vue3';
-import './app.css';
+import './css/app.css';
 
 createInertiaApp({
   // Must match `rootId` in app.useInertia() (default "app").

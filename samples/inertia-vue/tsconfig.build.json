@@ -1,4 +1,4 @@
 {
   "extends": "./tsconfig.json",
-  "exclude": ["node_modules", "coverage", "test", "dist", "views", "**/*.spec.ts", "**/*.test.ts"]
+  "exclude": ["node_modules", "coverage", "test", "dist", "frontend", "**/*.spec.ts", "**/*.test.ts"]
 }

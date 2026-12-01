@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import app from '../src/app';
-import { loadAssets } from '../src/assets';
+import { Vite } from '@meghjs/core';
 
 // Sends the requests the Inertia client sends (X-Inertia, X-Inertia-Version,
 // partial reload headers), in-process with Fastify's inject().
-const version = loadAssets()?.version ?? '';
+const version = new Vite().version();
 const visit = (headers: Record<string, string> = {}) => ({
   'x-inertia': 'true',
   'x-inertia-version': version,
