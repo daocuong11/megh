@@ -17,12 +17,12 @@ the official [Inertia.js](https://inertiajs.com) client. It shows:
 
 ```bash
 npm install
-npm run start:dev      # http://localhost:4000; also runs vite build --watch
+npm run start:dev      # http://localhost:4000; also runs the Vite dev server (HMR)
 npm run test:e2e       # needs a build: npm run build:frontend
 ```
 
-`megh serve` rebuilds `frontend/` when it changes, and the server picks up
-the new build without restarting.
+Edits in `frontend/` show up in the open page without a reload (hot module
+replacement). `npm run build:frontend` makes the production build.
 
 ## Layout
 
