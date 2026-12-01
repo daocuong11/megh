@@ -4,17 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{AppTitle}</title>
-    @if (vite())
-      @foreach (vite().css as href)
-        <link rel="stylesheet" href="{{ href }}" />
-      @endforeach
-      <script type="module" src="{{ vite().js }}"></script>
-    @endif
+    @vite('{Entry}')
   </head>
   <body>
-    @unless (vite())
-      <p>The frontend is not built yet. <code>megh serve</code> builds it, or run <code>npx vite build</code>.</p>
-    @endunless
     @inertia
   </body>
 </html>

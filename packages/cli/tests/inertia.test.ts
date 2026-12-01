@@ -26,50 +26,61 @@ const exists = (...p: string[]) => fs.existsSync(path.join(tmp, ...p));
 const pkgOf = (name: string) => JSON.parse(read(name, "package.json"));
 
 describe("new --inertia", () => {
-  it("scaffolds a Vue app by default", async () => {
+  it("scaffolds a Vue app by default, with views/ and frontend/ kept apart", async () => {
     await createApplication("shop", { cwd: tmp, yes: true, skipInstall: true, inertia: true });
 
     const app = read("shop", "src", "app.ts");
-    expect(app).toContain("import { viteAssets } from './vite';");
+    expect(app).toContain("app.useViews();");
+    expect(app).toContain("app.useVite();");
     expect(app).toContain("app.useSession();");
-    expect(app).toContain("prefix: '/build/'");
-    expect(app).toContain("app.getViews().share('vite', viteAssets);");
-    expect(app).toContain("app.useInertia({ version: () => viteAssets()?.version ?? '' });");
+    expect(app).toContain("app.useInertia();");
     expect(app).toContain("app.shareInertia('appName', 'Shop');");
     expect(app).toContain("useOpenApi"); // default features kept
     expect(app).not.toContain("useMethodOverride");
+    // Setup sits before the controllers are registered.
+    expect(app.indexOf("app.useInertia();")).toBeLessThan(app.indexOf("app.useControllers("));
 
     expect(read("shop", "src", "controllers", "home.controller.ts")).toContain("Results.Inertia('Home'");
     expect(read("shop", "src", "controllers", "home.controller.spec.ts")).toContain("InertiaResult");
-    expect(read("shop", "src", "vite.ts")).toContain("const ENTRY = 'views/app.ts';");
-    expect(read("shop", "views", "app.megh.html")).toContain("@inertia");
-    expect(read("shop", "views", "app.ts")).toContain("@inertiajs/vue3");
-    expect(read("shop", "views", "pages", "Home.vue")).toContain("defineProps<{ message: string; appName: string }>");
+    expect(exists("shop", "src", "vite.ts")).toBe(false);
+
+    // views/: server templates only.
+    expect(fs.readdirSync(path.join(tmp, "shop", "views"))).toEqual(["app.megh.html"]);
+    const root = read("shop", "views", "app.megh.html");
+    expect(root).toContain("@vite('frontend/app.ts')");
+    expect(root).toContain("@inertia");
+
+    // frontend/: browser code.
+    expect(read("shop", "frontend", "app.ts")).toContain("@inertiajs/vue3");
+    expect(read("shop", "frontend", "app.ts")).toContain("import './css/app.css';");
+    expect(exists("shop", "frontend", "css", "app.css")).toBe(true);
+    expect(read("shop", "frontend", "pages", "Home.vue")).toContain("defineProps<{ message: string; appName: string }>");
     expect(read("shop", "vite.config.mts")).toContain("import vue from '@vitejs/plugin-vue';");
-    expect(read("shop", "vite.config.mts")).toContain("input: 'views/app.ts'");
-    expect(exists("shop", "views", "tsconfig.json")).toBe(true);
+    expect(read("shop", "vite.config.mts")).toContain("plugins: [vue()]");
+    expect(read("shop", "vite.config.mts")).toContain("input: ['frontend/app.ts']");
 
     const pkg = pkgOf("shop");
-    expect(pkg.description).toBe("Shop app built with Megh");
     expect(pkg.dependencies["@fastify/static"]).toBeDefined();
     expect(Object.keys(pkg.devDependencies)).toEqual(
       expect.arrayContaining(["vite", "vue", "@vitejs/plugin-vue", "@inertiajs/vue3"]),
     );
     expect(pkg.scripts.build).toBe("vite build && megh build");
+    expect(pkg.scripts["build:frontend"]).toBe("vite build");
 
     expect(read("shop", ".env")).toMatch(/^SESSION_SECRET=[0-9a-f]{64}$/m);
     expect(read("shop", ".gitignore")).toContain("public/build/");
-    expect(read("shop", "README.md")).toContain("app.megh.html  # HTML document");
-    expect(read("shop", "AGENTS.md")).toContain("`make:page`");
-    expect(read("shop", "AGENTS.md")).toContain("views/pages/**/*.vue");
+    expect(read("shop", "README.md")).toContain("frontend/");
+    expect(read("shop", "AGENTS.md")).toContain("frontend/pages/**/*.vue");
+    expect(read("shop", "AGENTS.md")).toContain("npx megh add");
   });
 
   it("scaffolds React pages", async () => {
     await createApplication("web", { cwd: tmp, yes: true, skipInstall: true, inertia: "react" });
-    expect(read("web", "views", "app.tsx")).toContain("createRoot(el).render(<App {...props} />)");
-    expect(read("web", "views", "pages", "Home.tsx")).toContain("export default function Home");
-    expect(read("web", "vite.config.mts")).toContain("input: 'views/app.tsx'");
-    expect(read("web", "src", "vite.ts")).toContain("const ENTRY = 'views/app.tsx';");
+    expect(read("web", "frontend", "app.tsx")).toContain("createRoot(el).render(<App {...props} />)");
+    expect(exists("web", "frontend", "app.ts")).toBe(false);
+    expect(read("web", "frontend", "pages", "Home.tsx")).toContain("export default function Home");
+    expect(read("web", "vite.config.mts")).toContain("input: ['frontend/app.tsx']");
+    expect(read("web", "views", "app.megh.html")).toContain("@vite('frontend/app.tsx')");
     expect(Object.keys(pkgOf("web").devDependencies)).toEqual(
       expect.arrayContaining(["react", "react-dom", "@vitejs/plugin-react", "@inertiajs/react", "@types/react"]),
     );
@@ -77,9 +88,9 @@ describe("new --inertia", () => {
 
   it("scaffolds Svelte pages", async () => {
     await createApplication("web", { cwd: tmp, yes: true, skipInstall: true, inertia: "svelte" });
-    expect(read("web", "views", "app.ts")).toContain("if (el) mount(App, { target: el, props })");
-    expect(read("web", "views", "pages", "Home.svelte")).toContain("$props()");
-    expect(read("web", "views", "tsconfig.json")).toContain('"types": ["vite/client", "svelte"]');
+    expect(read("web", "frontend", "app.ts")).toContain("if (el) mount(App, { target: el, props })");
+    expect(read("web", "frontend", "pages", "Home.svelte")).toContain("$props()");
+    expect(read("web", "frontend", "tsconfig.json")).toContain('"types": ["vite/client", "svelte"]');
     expect(Object.keys(pkgOf("web").devDependencies)).toEqual(
       expect.arrayContaining(["svelte", "@sveltejs/vite-plugin-svelte", "@inertiajs/svelte"]),
     );
@@ -87,9 +98,9 @@ describe("new --inertia", () => {
 
   it("parses --inertia from the command line", async () => {
     expect(await runCli(["new", "cli-app", "--inertia", "react", "-y", "--skip-install"], { cwd: tmp })).toBe(0);
-    expect(exists("cli-app", "views", "app.tsx")).toBe(true);
+    expect(exists("cli-app", "frontend", "app.tsx")).toBe(true);
     expect(await runCli(["new", "vue-app", "--inertia", "-y", "--skip-install"], { cwd: tmp })).toBe(0);
-    expect(exists("vue-app", "views", "pages", "Home.vue")).toBe(true);
+    expect(exists("vue-app", "frontend", "pages", "Home.vue")).toBe(true);
   });
 
   it("rejects bad combinations and frameworks", async () => {
@@ -108,8 +119,8 @@ describe("make:page", () => {
   it("writes a page for the framework in package.json", () => {
     project({ "@inertiajs/vue3": "^3.0.0" });
     const file = makePage("users/show", { cwd: tmp });
-    expect(file).toBe(path.join(tmp, "views", "pages", "Users", "Show.vue"));
-    const page = read("views", "pages", "Users", "Show.vue");
+    expect(file).toBe(path.join(tmp, "frontend", "pages", "Users", "Show.vue"));
+    const page = read("frontend", "pages", "Users", "Show.vue");
     expect(page).toContain("Results.Inertia('Users/Show'");
     expect(page).toContain("<h1>Show</h1>");
   });
@@ -117,7 +128,7 @@ describe("make:page", () => {
   it("names React components after the page", () => {
     project({ "@inertiajs/react": "^3.0.0" });
     makePage("Admin.user-settings", { cwd: tmp });
-    const page = read("views", "pages", "Admin", "UserSettings.tsx");
+    const page = read("frontend", "pages", "Admin", "UserSettings.tsx");
     expect(page).toContain("export default function UserSettings");
     expect(page).toContain("Results.Inertia('Admin/UserSettings'");
     expect(page).toContain("<h1>User Settings</h1>");
@@ -126,7 +137,7 @@ describe("make:page", () => {
   it("writes Svelte pages and accepts a pages/ prefix", () => {
     project({ "@inertiajs/svelte": "^3.0.0" });
     makePage("pages/Dashboard", { cwd: tmp });
-    expect(read("views", "pages", "Dashboard.svelte")).toContain("$props()");
+    expect(read("frontend", "pages", "Dashboard.svelte")).toContain("$props()");
   });
 
   it("refuses to overwrite, and needs an Inertia client", () => {
@@ -142,8 +153,8 @@ describe("make:page", () => {
     project({ "@inertiajs/vue3": "^3.0.0" });
     expect(await runCli(["make:page", "Users/Index"], { cwd: tmp })).toBe(0);
     expect(await runCli(["m:p", "Users/Edit"], { cwd: tmp })).toBe(0);
-    expect(exists("views", "pages", "Users", "Index.vue")).toBe(true);
-    expect(exists("views", "pages", "Users", "Edit.vue")).toBe(true);
+    expect(exists("frontend", "pages", "Users", "Index.vue")).toBe(true);
+    expect(exists("frontend", "pages", "Users", "Edit.vue")).toBe(true);
   });
 });
 
@@ -157,6 +168,6 @@ describe("AGENTS.md for an existing Inertia project", () => {
     const profile = detectProfile(tmp);
     expect(profile.inertia).toBe("react");
     expect(profile.mvc).toBe(false);
-    expect(renderAgentsMd(profile)).toContain("views/pages/**/*.tsx");
+    expect(renderAgentsMd(profile)).toContain("frontend/pages/**/*.tsx");
   });
 });

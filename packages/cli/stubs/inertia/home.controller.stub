@@ -6,7 +6,7 @@ export class HomeController {
   constructor(private readonly homeService: HomeService) {}
 
   /**
-   * Renders views/pages/Home{PageExt}. A first visit gets HTML; the Inertia
+   * Renders frontend/pages/Home{PageExt}. A first visit gets HTML; the Inertia
    * client gets the same page as JSON when it navigates.
    */
   @Get()

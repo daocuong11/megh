@@ -67,9 +67,14 @@ export function renderAgentsMd(p: AgentsProfile): string {
       "`make:event`, `make:listener`, `make:queue`, `make:task`, `make:mail`" +
       (p.orm ? ", `make:model`, `make:resource` (DTOs, service and controller for a model), `make:seeder`, `make:factory`" : "") +
       (p.mvc ? ", `make:view`" : "") +
-      (p.inertia ? ", `make:page` (an Inertia page in views/pages)" : "") +
+      (p.inertia ? ", `make:page` (an Inertia page in frontend/pages)" : "") +
       (p.minimal ? "" : ", `make:test`") +
       ". `npx megh --help` lists them all.",
+  );
+  line();
+  line(
+    "Add a layer with `npx megh add views` (server-rendered `.megh.html`), `npx megh add vite` (browser code in `frontend/`) " +
+      "or `npx megh add inertia [vue|react|svelte]`, instead of wiring it up by hand.",
   );
   line();
   line("## Layout");
@@ -85,8 +90,9 @@ export function renderAgentsMd(p: AgentsProfile): string {
     if (p.inertia) {
       const ext = FRAMEWORKS[p.inertia].ext;
       line(
-        `- \`views/pages/**/*${ext}\`: Inertia pages (${p.inertia}), returned with \`Results.Inertia('Users/Show', props)\`. ` +
-          "`views/app.megh.html` is the HTML document; Vite builds `views/` into `public/build` (`megh serve` runs it in watch mode).",
+        `- \`frontend/pages/**/*${ext}\`: Inertia pages (${p.inertia}), returned with \`Results.Inertia('Users/Show', props)\`. ` +
+          "`views/app.megh.html` is the HTML document. Browser code lives in `frontend/`; Vite builds it into `public/build` " +
+          "(`megh serve` runs it in watch mode). Keep `.megh.html` in `views/` and browser code in `frontend/`.",
       );
     }
     line("- Tests sit next to the code: `home.controller.spec.ts` beside `home.controller.ts`.");

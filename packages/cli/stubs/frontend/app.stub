@@ -1,0 +1,4 @@
+import './css/app.css';
+
+// Browser code, built by Vite into public/build.
+// A view loads it with @vite('frontend/app.ts').

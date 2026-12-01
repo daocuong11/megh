@@ -1,6 +1,6 @@
 {
-  // Editor settings for the frontend in views/. Vite builds it; the server's
-  // tsconfig.json does not include this folder.
+  // Editor settings for the browser code in frontend/. Vite builds it; the
+  // server's tsconfig.json only covers src/.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",

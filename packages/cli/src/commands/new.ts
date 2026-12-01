@@ -8,15 +8,8 @@ import { renderEntrySeeder } from "../generators/make";
 import { cliVersion, coreRange, renderStub } from "../utils/stubs";
 import { ENV_TYPES_FILE, envTypesFile } from "../utils/env-types";
 import { CLAUDE_MD, renderAgentsMd } from "../generators/agents";
-import {
-  FRAMEWORKS,
-  INERTIA_DEPENDENCIES,
-  inertiaAppSetup,
-  inertiaProjectFiles,
-  parseFramework,
-  type InertiaFramework,
-} from "../generators/inertia";
-import { randomBytes } from "crypto";
+import { FRAMEWORKS, parseFramework } from "../generators/inertia";
+import { addInertia, addViews } from "../generators/add";
 
 export const PACKAGE_MANAGERS = ["npm", "yarn", "pnpm"] as const;
 export type PackageManager = (typeof PACKAGE_MANAGERS)[number];
@@ -199,7 +192,6 @@ export function packageJson(
   features: Feature[],
   minimal: boolean,
   database: DatabaseKind = DEFAULT_DATABASE,
-  inertia?: InertiaFramework,
 ): string {
   const v = cliVersion();
   const deps: Record<string, string> = {
@@ -220,10 +212,6 @@ export function packageJson(
   if (!minimal) pickDev("@swc/core", "@vitest/coverage-v8", "unplugin-swc", "vitest");
   // Model factories (megh make:factory) fill rows with Faker values.
   if (features.includes("orm")) pickDev("@faker-js/faker");
-  if (inertia) {
-    Object.assign(deps, INERTIA_DEPENDENCIES);
-    Object.assign(devDeps, FRAMEWORKS[inertia].devDependencies);
-  }
 
   const scripts: Record<string, string> = {
     "start:dev": "megh serve",
@@ -238,17 +226,12 @@ export function packageJson(
       "test:e2e": "vitest run --config vitest.e2e.config.mts",
     });
   }
-  if (inertia) {
-    // The frontend first, so `megh build` ships a project whose public/build is current.
-    scripts.build = "vite build && megh build";
-    scripts["build:client"] = "vite build";
-  }
 
   const pkg: Record<string, any> = {
     name: kebabCase(name) || "megh-app",
     version: "0.0.1",
     private: true,
-    description: `${titleCase(name)} ${inertia ? "app" : "API"} built with Megh`,
+    description: `${titleCase(name)} API built with Megh`,
     main: "dist/serve.js",
     scripts,
     keywords: ["megh", "nodejs", "typescript"],
@@ -283,20 +266,10 @@ function sortKeys(obj: Record<string, string>) {
   return Object.fromEntries(Object.entries(obj).sort(([a], [b]) => a.localeCompare(b)));
 }
 
-function appSource(features: Feature[], mvc = false, inertia?: { appTitle: string }) {
+/** src/app.ts for an API project. `--mvc` and `--inertia` add to it with `megh add`. */
+function appSource(features: Feature[]) {
   const imports: string[] = [];
   const setup: string[] = [];
-  if (inertia) {
-    const s = inertiaAppSetup(inertia.appTitle);
-    imports.push(...s.imports);
-    setup.push(s.setup);
-  }
-  if (mvc) {
-    setup.push(
-      `// Renders views/**/*.megh.html for Results.View('pages.home', data).\napp.useViews();\n` +
-        `// Lets HTML forms send PUT, PATCH and DELETE with @method('PUT').\napp.useMethodOverride();`,
-    );
-  }
   if (features.includes("openapi")) {
     imports.push(`import { OpenApiConfig } from './config/openapi.config';`);
   }
@@ -354,7 +327,6 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
   const minimal = !!opts.minimal;
   const mvc = !!opts.mvc;
   const inertia = parseFramework(opts.inertia);
-  const appTitle = titleCase(appName) || appName;
 
   if (fs.existsSync(root)) {
     if (!fs.statSync(root).isDirectory()) throw new CliError(`${root} exists and is not a directory.`);
@@ -377,15 +349,16 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
     add("src/app.ts", renderStub("project/app-minimal.stub"));
   } else {
     add("src/services/home.service.ts", renderStub("project/home.service.stub"));
+    // The layout, root view, frontend/ and app.ts setup come from `megh add` below.
     if (inertia) {
-      for (const [file, content] of inertiaProjectFiles(inertia, appTitle)) add(file, content);
+      add(
+        "src/controllers/home.controller.ts",
+        renderStub("inertia/home.controller.stub", { PageExt: FRAMEWORKS[inertia].ext }),
+      );
+      add("src/controllers/home.controller.spec.ts", renderStub("inertia/home.controller.spec.stub"));
     } else if (mvc) {
       add("src/controllers/home.controller.ts", renderStub("project/home.controller.mvc.stub"));
       add("src/controllers/home.controller.spec.ts", renderStub("project/home.controller.mvc.spec.stub"));
-      add(
-        "views/layouts/app.megh.html",
-        renderStub("project/layout.view.stub", { AppTitle: titleCase(appName) || appName }),
-      );
       add("views/pages/home.megh.html", renderStub("project/home.view.stub"));
     } else {
       add("src/controllers/home.controller.ts", renderStub("project/home.controller.stub"));
@@ -400,12 +373,12 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
         }),
       );
     }
-    add("src/app.ts", appSource(features, mvc, inertia ? { appTitle } : undefined));
+    add("src/app.ts", appSource(features));
     add("vitest.config.mts", renderStub("project/vitest.config.stub"));
     add("vitest.e2e.config.mts", renderStub("project/vitest-e2e.config.stub"));
   }
   add("src/serve.ts", renderStub("project/serve.stub"));
-  add("package.json", packageJson(appName, features, minimal, database, inertia));
+  add("package.json", packageJson(appName, features, minimal, database));
   if (pm === "pnpm") add("pnpm-workspace.yaml", pnpmWorkspace(features, database));
   add("tsconfig.json", renderStub("project/tsconfig.stub"));
   add(ENV_TYPES_FILE, envTypesFile([]));
@@ -418,12 +391,6 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
     if (database === "sqlite") gitignore = gitignore.replace(/\n*$/, "\n") + "database.sqlite\n";
     add("src/database/migrations/.gitkeep", "");
     add("src/database/seeders/database.seeder.ts", renderEntrySeeder([]));
-  }
-  if (inertia) {
-    gitignore = gitignore.replace(/\n*$/, "\n") + "# Vite build output (megh serve and the build script write it)\npublic/build/\n";
-    env =
-      env.replace(/\n*$/, "\n") +
-      `\n# Signs the session cookie (app.useSession()). Use a different value in production.\nSESSION_SECRET=${randomBytes(32).toString("hex")}\n`;
   }
   add(".gitignore", gitignore);
   add(".env", env);
@@ -438,7 +405,8 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
         ? ""
         : "├── controllers/   # Route controllers\n├── services/      # Business logic\n├── config/        # App configuration\n",
       Views: inertia
-        ? `views/\n├── app.megh.html  # HTML document for first visits (@inertia)\n├── ${FRAMEWORKS[inertia].entry.padEnd(14)} # Inertia client entry, built by Vite\n└── pages/         # Page components (Results.Inertia('Home'))\n\n`
+        ? "views/\n└── app.megh.html  # HTML document for first visits (@vite, @inertia)\n" +
+          `frontend/          # Browser code, built by Vite into public/build\n├── ${FRAMEWORKS[inertia].entry.padEnd(16)}# Inertia client entry\n├── css/\n└── pages/           # Page components (Results.Inertia('Home'))\n\n`
         : mvc
           ? "views/\n├── layouts/       # Page layouts (@extends)\n└── pages/         # Pages (Results.View('pages.home'))\n\n"
           : "",
@@ -459,6 +427,9 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
     log.step(path.relative(root, file).split(path.sep).join("/"), "");
   }
   if (!minimal) fs.mkdirSync(path.join(root, "public"), { recursive: true });
+  // The same steps as `megh add views` / `megh add inertia` in an existing project.
+  if (mvc) addViews({ cwd: root, quiet: true });
+  if (inertia) addInertia({ cwd: root, quiet: true, framework: inertia });
 
   if (!opts.skipGit && process.env.MEGH_SKIP_GIT !== "1") {
     const git = initGit(root);
@@ -492,7 +463,7 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
   }
   console.log(c.cyan(`    ${devCommand(pm)}`));
   if (inertia) {
-    console.log(`\n  ${c.dim("Home page:")} http://localhost:4000/  (megh serve also builds views/ with Vite)`);
+    console.log(`\n  ${c.dim("Home page:")} http://localhost:4000/  (megh serve also builds frontend/ with Vite)`);
     console.log(`  ${c.dim("Add a page:")} npx megh make:page Users/Show`);
   }
   if (mvc) {

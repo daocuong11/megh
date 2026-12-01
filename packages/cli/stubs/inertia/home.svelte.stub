@@ -10,6 +10,6 @@
   <h1>{message}</h1>
   <p>
     {appName} renders this page with <code>Results.Inertia('Home', props)</code>.
-    Edit <code>views/pages/Home.svelte</code> and the page updates.
+    Edit <code>frontend/pages/Home.svelte</code> and the page updates.
   </p>
 </main>

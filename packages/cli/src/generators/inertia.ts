@@ -12,18 +12,16 @@ export type InertiaFramework = (typeof INERTIA_FRAMEWORKS)[number];
 type FrameworkSetup = {
   /** The Inertia client package; also how an existing project is detected. */
   client: string;
-  /** Entry file in views/. */
+  /** Entry file in frontend/. */
   entry: string;
   /** Page component extension. */
   ext: string;
   pluginImport: string;
   plugin: string;
-  /** Extra `types` for views/tsconfig.json. */
+  /** Extra `types` for frontend/tsconfig.json. */
   extraTypes: string;
   devDependencies: Record<string, string>;
 };
-
-const VITE = { vite: "^8.0.0" };
 
 export const FRAMEWORKS: Record<InertiaFramework, FrameworkSetup> = {
   vue: {
@@ -34,7 +32,6 @@ export const FRAMEWORKS: Record<InertiaFramework, FrameworkSetup> = {
     plugin: "vue()",
     extraTypes: "",
     devDependencies: {
-      ...VITE,
       "@inertiajs/vue3": "^3.11.0",
       "@vitejs/plugin-vue": "^6.0.0",
       vue: "^3.5.0",
@@ -48,7 +45,6 @@ export const FRAMEWORKS: Record<InertiaFramework, FrameworkSetup> = {
     plugin: "react()",
     extraTypes: "",
     devDependencies: {
-      ...VITE,
       "@inertiajs/react": "^3.11.0",
       "@types/react": "^19.0.0",
       "@types/react-dom": "^19.0.0",
@@ -65,16 +61,12 @@ export const FRAMEWORKS: Record<InertiaFramework, FrameworkSetup> = {
     plugin: "svelte()",
     extraTypes: ', "svelte"',
     devDependencies: {
-      ...VITE,
       "@inertiajs/svelte": "^3.11.0",
       "@sveltejs/vite-plugin-svelte": "^7.0.0",
       svelte: "^5.46.4",
     },
   },
 };
-
-/** `@fastify/static` serves the Vite build; it matches core's peer range. */
-export const INERTIA_DEPENDENCIES: Record<string, string> = { "@fastify/static": "^10.1.2" };
 
 /** Accepts `--inertia` alone (Vue) or `--inertia react`. */
 export function parseFramework(value: string | boolean | undefined): InertiaFramework | undefined {
@@ -85,44 +77,6 @@ export function parseFramework(value: string | boolean | undefined): InertiaFram
     throw new CliError(`Unknown Inertia framework "${value}". Choose from: ${INERTIA_FRAMEWORKS.join(", ")}.`);
   }
   return name as InertiaFramework;
-}
-
-/** The files `megh new --inertia` writes, beside the usual project files. */
-export function inertiaProjectFiles(framework: InertiaFramework, appTitle: string): Array<[string, string]> {
-  const f = FRAMEWORKS[framework];
-  return [
-    ["src/controllers/home.controller.ts", renderStub("inertia/home.controller.stub", { PageExt: f.ext })],
-    ["src/controllers/home.controller.spec.ts", renderStub("inertia/home.controller.spec.stub")],
-    ["src/vite.ts", renderStub("inertia/vite-assets.stub", { Entry: `views/${f.entry}` })],
-    ["views/app.megh.html", renderStub("inertia/root.view.stub", { AppTitle: appTitle })],
-    [`views/${f.entry}`, renderStub(`inertia/app.${framework}.stub`)],
-    ["views/app.css", renderStub("inertia/app.css.stub")],
-    [`views/pages/Home${f.ext}`, renderStub(`inertia/home.${framework}.stub`)],
-    ["views/tsconfig.json", renderStub("inertia/views.tsconfig.stub", { ExtraTypes: f.extraTypes })],
-    [
-      "vite.config.mts",
-      renderStub("inertia/vite.config.stub", { PluginImport: f.pluginImport, Plugin: f.plugin, Entry: f.entry }),
-    ],
-  ];
-}
-
-/** The setup lines `src/app.ts` gets for `--inertia`. */
-export function inertiaAppSetup(appTitle: string): { imports: string[]; setup: string } {
-  return {
-    imports: [`import path from 'path';`, `import { viteAssets } from './vite';`],
-    setup:
-      `// Sessions carry validation errors and flash messages to the next page.\n` +
-      `// The secret comes from SESSION_SECRET in .env.\n` +
-      `app.useSession();\n` +
-      `// The frontend build (views/ -> public/build) at /build/.\n` +
-      `app.useStaticFiles({ root: path.join(process.cwd(), 'public', 'build'), prefix: '/build/' });\n` +
-      `// views/app.megh.html is the HTML document for first visits.\n` +
-      `app.useViews();\n` +
-      `app.getViews().share('vite', viteAssets);\n` +
-      `// Results.Inertia('Home', props) renders views/pages/Home with props.\n` +
-      `app.useInertia({ version: () => viteAssets()?.version ?? '' });\n` +
-      `app.shareInertia('appName', ${JSON.stringify(appTitle).replace(/^"|"$/g, "'")});`,
-  };
 }
 
 /** The Inertia framework a project uses, from its dependencies. */
@@ -140,7 +94,7 @@ export type MakePageOptions = {
 };
 
 /**
- * `megh make:page Users/Show`: a page component in views/pages/, rendered
+ * `megh make:page Users/Show`: a page component in frontend/pages/, rendered
  * with `Results.Inertia('Users/Show', props)`. Names take slashes or dots;
  * each part becomes PascalCase.
  */
@@ -167,7 +121,7 @@ export function makePage(name: string, opts: MakePageOptions = {}): string {
   const component = parts.join("/");
   const base = parts[parts.length - 1];
   const f = FRAMEWORKS[framework];
-  const file = path.join(projectRoot, "views", "pages", ...parts) + f.ext;
+  const file = path.join(projectRoot, "frontend", "pages", ...parts) + f.ext;
   const content = renderStub(`inertia/page.${framework}.stub`, {
     Component: component,
     Name: base,

@@ -39,6 +39,7 @@ import { withReview } from "./utils/changes";
 import { findProjectRoot } from "./utils/project";
 import { makeAgents } from "./generators/agents";
 import { INERTIA_FRAMEWORKS, makePage } from "./generators/inertia";
+import { ADD_FEATURES, add } from "./generators/add";
 
 export type RunOptions = {
   /** Working directory for the command. Defaults to `process.cwd()`. */
@@ -147,6 +148,24 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     .option("--skip-git", "Do not run git init (or set MEGH_SKIP_GIT=1)")
     .action(async (name: string, o) => {
       await createApplication(name, { cwd: cwd(), ...o });
+    });
+
+  sub("add", "Add a layer to an existing project: views (.megh.html), vite (frontend/), inertia (pages)")
+    .argument("<feature>", ADD_FEATURES.join(", "))
+    .argument("[framework]", `For inertia: ${INERTIA_FRAMEWORKS.join(", ")} (default: vue)`)
+    .option("-f, --force", "Replace files Megh generated even if you changed them (shows the changes first)")
+    .option("-y, --yes", "Don't prompt: apply changes to existing files without asking")
+    .option("--dry-run", "Show the changes without keeping them")
+    .addHelpText(
+      "after",
+      "\nExamples:\n  megh add views\n  megh add vite\n  megh add inertia react\n\n" +
+        "Each one edits src/app.ts and package.json, and keeps files you already have.",
+    )
+    .action(async (feature: string, framework: string | undefined, o) => {
+      if (framework && feature !== "inertia") {
+        throw new CliError(`Only \`megh add inertia\` takes a framework.`);
+      }
+      await review(o, () => add(feature, framework, { cwd: cwd(), force: o.force }), false);
     });
 
   sub("serve", "Start the dev server: compile src/ with SWC, run the app, reload on changes")

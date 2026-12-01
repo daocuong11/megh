@@ -9,7 +9,7 @@ export default function Home({ message, appName }: Props) {
       <h1>{message}</h1>
       <p>
         {appName} renders this page with <code>Results.Inertia('Home', props)</code>. Edit{' '}
-        <code>views/pages/Home.tsx</code> and the page updates.
+        <code>frontend/pages/Home.tsx</code> and the page updates.
       </p>
     </main>
   );
