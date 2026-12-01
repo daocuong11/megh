@@ -196,7 +196,7 @@
         },
         {
           "name": "meta.directive.builtin.megh",
-          "begin": "(?<![\\w@.])(@)(extends|section|yield|include|push|stack|component|slot|json|method)\\s*(\\()",
+          "begin": "(?<![\\w@.])(@)(extends|section|yield|include|push|stack|component|slot|json|method|vite)\\s*(\\()",
           "beginCaptures": {
             "1": {
               "name": "support.function.directive.megh punctuation.definition.directive.megh"

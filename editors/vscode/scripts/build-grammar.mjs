@@ -12,7 +12,7 @@ const CONTROL_BARE = [
   'auth', 'endauth', 'guest', 'endguest', 'endsession', 'endcan', 'endcannot',
 ];
 /** Other built-ins that take (args). */
-const BUILTIN = ['extends', 'section', 'yield', 'include', 'push', 'stack', 'component', 'slot', 'json', 'method'];
+const BUILTIN = ['extends', 'section', 'yield', 'include', 'push', 'stack', 'component', 'slot', 'json', 'method', 'vite'];
 /** Other built-ins used bare. */
 const BUILTIN_BARE = ['endsection', 'show', 'parent', 'endpush', 'endcomponent', 'endslot', 'csrf', 'inertia'];
 
