@@ -14,7 +14,7 @@ const CONTROL_BARE = [
 /** Other built-ins that take (args). */
 const BUILTIN = ['extends', 'section', 'yield', 'include', 'push', 'stack', 'component', 'slot', 'json', 'method'];
 /** Other built-ins used bare. */
-const BUILTIN_BARE = ['endsection', 'show', 'parent', 'endpush', 'endcomponent', 'endslot', 'csrf'];
+const BUILTIN_BARE = ['endsection', 'show', 'parent', 'endpush', 'endcomponent', 'endslot', 'csrf', 'inertia'];
 
 // The lexer only sees a directive when "@" is not glued to a word
 // (support@example.com stays text).

@@ -238,7 +238,7 @@
         },
         {
           "name": "meta.directive.builtin.megh",
-          "match": "(?<![\\w@.])(@)(endsection|show|parent|endpush|endcomponent|endslot|csrf)\\b(?!\\s*\\()",
+          "match": "(?<![\\w@.])(@)(endsection|show|parent|endpush|endcomponent|endslot|csrf|inertia)\\b(?!\\s*\\()",
           "captures": {
             "1": {
               "name": "support.function.directive.megh punctuation.definition.directive.megh"
