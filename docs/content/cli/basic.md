@@ -195,11 +195,18 @@ Compiles `src/` with SWC into `dist/`, starts the app and restarts it on change.
 The entry point comes from `megh.entry` in `package.json`, falling back to `main`.
 
 When the project has a `vite.config` file (after `megh add vite` or
-`add inertia`), `serve` also runs `vite build --watch`, so changes in
-`frontend/` are rebuilt into `public/build`. Its output is prefixed `[VITE]`. The server doesn't
-restart for frontend changes: the app reads the new manifest on the next
-request. Then the Inertia client sees a new asset version and loads the
-page again. Pass `--no-vite` to run Vite yourself.
+`add inertia`), `serve` also starts Vite's dev server. Its output is
+prefixed `[VITE]`. Edits in `frontend/` then reach the open page with hot
+module replacement: no reload, and component state is kept. See
+[Vite](/advanced/vite#hot-module-replacement).
+
+| Option | Effect |
+| --- | --- |
+| `--no-hmr` | Run `vite build --watch` instead. Pages load the built files; reload to see changes |
+| `--no-vite` | Don't run Vite; run it yourself |
+
+A `vite.config` without the `megh()` plugin from `@meghjs/core/vite` gets
+`vite build --watch`, and `serve` says how to turn on HMR.
 
 ## Build
 

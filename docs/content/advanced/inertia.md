@@ -28,7 +28,7 @@ The CLI creates a working Inertia app with Vite and your choice of framework:
 npx @meghjs/cli new myapp --inertia          # Vue (default)
 npx @meghjs/cli new myapp --inertia react    # or svelte
 cd myapp
-npm run start:dev                            # also builds frontend/ with Vite
+npm run start:dev                            # also runs Vite, with hot module replacement
 npx megh make:page Users/Show                # frontend/pages/Users/Show.vue
 ```
 
