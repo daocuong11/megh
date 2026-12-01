@@ -1,6 +1,6 @@
 ---
 title: Upcoming changes
-description: "Breaking changes on main since 0.7.2, shipping in 0.8.0: messaging over Redis Streams or RabbitMQ, queues on transports instead of drivers, Megh-owned job types, Redis connection options instead of ioredis clients, and scheduler jobs that run once across replicas."
+description: "Breaking changes on main since 0.7.3, shipping in 0.8.0: messaging over Redis Streams or RabbitMQ, queues on transports instead of drivers, Megh-owned job types, Redis connection options instead of ioredis clients, and scheduler jobs that run once across replicas."
 ---
 
 # Upcoming changes

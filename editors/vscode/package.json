@@ -1,9 +1,9 @@
 {
-  "name": "megh-templates",
-  "displayName": "Megh Templates",
+  "name": "megh-view",
+  "displayName": "MeghJs",
   "description": "Highlighting, completion (HTML, components, view variables), hover, formatting and validation for Megh view templates (.megh.html).",
   "version": "0.1.0",
-  "publisher": "meghjs",
+  "publisher": "TareqHossain",
   "author": "Tareq Hossain",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -83,7 +83,7 @@
       }
     ],
     "configuration": {
-      "title": "Megh Templates",
+      "title": "MeghJs",
       "properties": {
         "megh.autoClosingTags": {
           "type": "boolean",

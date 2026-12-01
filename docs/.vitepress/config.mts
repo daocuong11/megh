@@ -50,6 +50,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Caching', link: '/advanced/caching' },
       { text: 'File Uploads', link: '/advanced/file-uploads' },
       { text: 'Views', link: '/advanced/views' },
+      { text: 'Sessions', link: '/advanced/sessions' },
       { text: 'Logging', link: '/advanced/logging' },
       { text: 'Health Checks', link: '/advanced/health' },
       { text: 'Testing', link: '/advanced/testing' },
@@ -156,7 +157,7 @@ export default defineConfig({
       { text: 'AI', link: '/ai/mcp', activeMatch: '^/ai/' },
       { text: 'Reference', link: '/reference/api', activeMatch: '^/reference/' },
       {
-        text: 'v0.7.2',
+        text: 'v0.7.3',
         items: [
           { text: 'Upcoming changes', link: '/getting-started/upgrading-next' },
           { text: 'Upgrading to 0.7', link: '/getting-started/upgrading-0.7' },
