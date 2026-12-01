@@ -20,6 +20,7 @@ import {
 import type { RedisOptions } from "ioredis";
 import type { PluginOptions } from "../plugins/registry";
 import type { ViewEngine, ViewEngineOptions } from "../view";
+import type { InertiaOptions, InertiaSharedProp } from "../inertia/protocol";
 import type { RequestIdOptions } from "../observability/request-context";
 import type { HealthCheck, HealthOptions } from "../observability/health";
 import type { VersioningOptions } from "../http/versioning";
@@ -181,6 +182,11 @@ export interface IMeghApplication {
   useStaticFiles: (options: any) => this;
   /** Configure the view engine used by `Results.View()`. */
   useViews: (options?: ViewEngineOptions | ViewEngine) => this;
+  /** Serve Inertia.js pages returned with `Results.Inertia()`. */
+  useInertia: (options?: InertiaOptions) => this;
+  /** A prop every Inertia page gets; route props with the same name win. */
+  shareInertia(key: string, value: InertiaSharedProp): this;
+  shareInertia(props: Record<string, InertiaSharedProp>): this;
   /** Compress responses with `@fastify/compress`. */
   useCompression: (options?: CompressionOptions) => this;
   /** Route form POSTs with `_method=PUT|PATCH|DELETE` as that method. */

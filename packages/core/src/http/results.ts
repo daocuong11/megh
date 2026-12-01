@@ -6,6 +6,7 @@
  */
 import type { Readable } from "stream";
 import { ViewResult } from "../view/result";
+import { InertiaResult, type InertiaProps } from "../inertia/result";
 
 /**
  * Non-enumerable marker the router reads to pick the response status code for
@@ -123,6 +124,7 @@ export class RedirectResult extends HttpResult<undefined> {
  *   return Results.Redirect("/login");  // 302 Location: /login
  *   return Results.OkStream(stream, { contentType: "text/csv" });
  *   return Results.View("pages.home", { user });  // text/html
+ *   return Results.Inertia("Users/Show", { user });  // Inertia page
  */
 export class Results {
   static Ok<T>(data: T): Ok<T> {
@@ -147,6 +149,14 @@ export class Results {
     statusCode?: number,
   ): ViewResult {
     return new ViewResult(name, data, statusCode);
+  }
+  /**
+   * An Inertia page (see `app.useInertia()`): the root view as HTML on a
+   * first visit, the page object as JSON for the Inertia client. Function
+   * props are called only when sent.
+   */
+  static Inertia(component: string, props?: InertiaProps): InertiaResult {
+    return new InertiaResult(component, props);
   }
   /** Redirect to `url`: 302 by default, or `statusCode` (301, 303, 307, 308). */
   static Redirect(url: string, statusCode = 302): RedirectResult {
