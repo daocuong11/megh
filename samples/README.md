@@ -6,6 +6,7 @@ scaffolded with `megh new`, with its own `package.json`, tests and README.
 | Sample | Shows |
 |---|---|
 | [`todo-api`](./todo-api) | Controllers, services, DTO validation (body and query string), pagination, OpenAPI docs, unit and e2e tests. No database. |
+| [`inertia-vue`](./inertia-vue) | An Inertia.js single-page app with Vue: `Results.Inertia()` pages, shared props, client-side navigation, form validation errors through the session, flash messages, partial reloads and asset versioning. |
 | [`blog-orm`](./blog-orm) | The Megh ORM on SQLite: migrations, models generated from them with `megh make:model`, relations, eager loading, `whereHas`, `withCount`, scopes, offset and cursor pagination, aggregates, soft deletes, transactions, seeding. |
 
 ## Running a sample

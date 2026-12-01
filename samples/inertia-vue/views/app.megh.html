@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Megh + Inertia</title>
+    @if (assets)
+      @foreach (assets.css as href)
+        <link rel="stylesheet" href="{{ href }}" />
+      @endforeach
+      <script type="module" src="{{ assets.js }}"></script>
+    @endif
+  </head>
+  <body>
+    @unless (assets)
+      <p>The frontend is not built yet: run <code>npm run build:client</code>, then restart.</p>
+    @endunless
+    @inertia
+  </body>
+</html>
