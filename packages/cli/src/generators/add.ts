@@ -233,15 +233,22 @@ export function addViews(opts: AddOptions = {}): string[] {
 const viteConfig = (pluginImport = "", plugins = "", inputs = [PLAIN_ENTRY]) =>
   renderStub("frontend/vite.config.stub", {
     PluginImport: pluginImport ? pluginImport + "\n" : "",
-    Plugins: plugins,
+    Plugins: plugins ? `\n    ${plugins},` : "",
     Inputs: inputs.map((i) => `'${i}'`).join(", "),
   });
 
 const frontendTsconfig = (extraTypes = "") => renderStub("frontend/tsconfig.stub", { ExtraTypes: extraTypes });
 
 function vite(project: Project, opts: { plainEntry: boolean }) {
-  if (!project.exists("vite.config.mts") && !project.exists("vite.config.ts")) {
-    project.create("vite.config.mts", viteConfig(undefined, undefined, opts.plainEntry ? [PLAIN_ENTRY] : []));
+  const existing = ["vite.config.mts", "vite.config.ts", "vite.config.js", "vite.config.mjs"].find((f) => project.exists(f));
+  if (!existing) {
+    // Inertia rewrites this right away with its plugin and entry.
+    project.create("vite.config.mts", viteConfig());
+  } else if (!project.read(existing).includes("@meghjs/core/vite")) {
+    log.warn(
+      `  ${existing} doesn't use the megh() plugin from '@meghjs/core/vite'. Add it for the build settings ` +
+        "@vite expects and for hot module replacement under `megh serve`.",
+    );
   }
   if (opts.plainEntry) project.create(PLAIN_ENTRY, renderStub("frontend/app.stub"));
   project.create("frontend/css/app.css", renderStub("frontend/app.css.stub"));
@@ -266,7 +273,7 @@ function vite(project: Project, opts: { plainEntry: boolean }) {
 export function addVite(opts: AddOptions = {}): string[] {
   const project = new Project(opts.cwd ?? process.cwd(), opts);
   vite(project, { plainEntry: true });
-  const steps = ["npx megh serve    # also runs vite build --watch"];
+  const steps = ["npx megh serve    # also runs Vite, with hot module replacement"];
   if (!project.exists("views")) steps.push("npx megh add views  # then @vite('frontend/app.ts') in a layout");
   project.finish(steps);
   return project.changed;
@@ -285,7 +292,7 @@ function viteConfigForInertia(project: Project, framework: InertiaFramework, ent
   const inputs = keepPlain ? [PLAIN_ENTRY, entry] : [entry];
   const generated = viteConfig(f.pluginImport, f.plugin, inputs);
   if (!rel) return project.create("vite.config.mts", generated);
-  const pristine = [viteConfig(), viteConfig(undefined, undefined, [])];
+  const pristine = [viteConfig()];
   if (project.replaceGenerated(rel, pristine, generated)) return;
 
   let source = project.read(rel);

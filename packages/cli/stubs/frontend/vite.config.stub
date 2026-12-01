@@ -1,17 +1,10 @@
 import { defineConfig } from 'vite';
+import { megh } from '@meghjs/core/vite';
 {PluginImport}
-// Builds frontend/ into public/build. app.useVite() serves it at /build/ and
-// @vite('frontend/...') in a view prints the tags for an entry.
-// `megh serve` runs `vite build --watch` alongside the server.
 export default defineConfig({
-  plugins: [{Plugins}],
-  base: '/build/',
-  // public/ is served by Megh; Vite only writes into public/build.
-  publicDir: false,
-  build: {
-    outDir: 'public/build',
-    emptyOutDir: true,
-    manifest: true,
-    rollupOptions: { input: [{Inputs}] },
-  },
+  plugins: [
+    // Builds frontend/ into public/build for app.useVite() and @vite('frontend/...').
+    // Under `megh serve` it runs Vite's dev server with hot module replacement.
+    megh({ input: [{Inputs}] }),{Plugins}
+  ],
 });

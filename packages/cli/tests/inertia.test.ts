@@ -56,7 +56,7 @@ describe("new --inertia", () => {
     expect(exists("shop", "frontend", "css", "app.css")).toBe(true);
     expect(read("shop", "frontend", "pages", "Home.vue")).toContain("defineProps<{ message: string; appName: string }>");
     expect(read("shop", "vite.config.mts")).toContain("import vue from '@vitejs/plugin-vue';");
-    expect(read("shop", "vite.config.mts")).toContain("plugins: [vue()]");
+    expect(read("shop", "vite.config.mts")).toContain("megh({ input: ['frontend/app.ts'] }),\n    vue(),");
     expect(read("shop", "vite.config.mts")).toContain("input: ['frontend/app.ts']");
 
     const pkg = pkgOf("shop");

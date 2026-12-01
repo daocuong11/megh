@@ -172,9 +172,17 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     .option("--entry <file>", "Entry file, overriding megh.entry / main in package.json")
     .option("--no-type-check", "Do not run `tsc --noEmit --watch` alongside the server")
     .option("--debounce <ms>", "Wait this long for more file changes before reloading", parseInteger, 200)
-    .option("--no-vite", "Do not run `vite build --watch` alongside the server when the project has a vite.config")
+    .option("--no-vite", "Do not run Vite alongside the server when the project has a vite.config")
+    .option("--no-hmr", "Run `vite build --watch` instead of Vite's dev server (no hot module replacement)")
     .action(async (o) => {
-      await serve({ cwd: cwd(), entry: o.entry, typeCheck: o.typeCheck, debounce: o.debounce, vite: o.vite });
+      await serve({
+        cwd: cwd(),
+        entry: o.entry,
+        typeCheck: o.typeCheck,
+        debounce: o.debounce,
+        vite: o.vite,
+        hmr: o.hmr,
+      });
     });
 
   sub("build", "Compile with tsc (tsconfig.build.json, else tsconfig.json) and copy assets")

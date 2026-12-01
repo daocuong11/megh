@@ -92,7 +92,7 @@ export function renderAgentsMd(p: AgentsProfile): string {
       line(
         `- \`frontend/pages/**/*${ext}\`: Inertia pages (${p.inertia}), returned with \`Results.Inertia('Users/Show', props)\`. ` +
           "`views/app.megh.html` is the HTML document. Browser code lives in `frontend/`; Vite builds it into `public/build` " +
-          "(`megh serve` runs it in watch mode). Keep `.megh.html` in `views/` and browser code in `frontend/`.",
+          "(`megh serve` runs the Vite dev server with hot module replacement). Keep `.megh.html` in `views/` and browser code in `frontend/`.",
       );
     }
     line("- Tests sit next to the code: `home.controller.spec.ts` beside `home.controller.ts`.");

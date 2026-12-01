@@ -21,6 +21,11 @@ export type ServeOptions = {
    * vite.config (an Inertia frontend). Default true.
    */
   vite?: boolean;
+  /**
+   * Run Vite's dev server (hot module replacement) when the vite.config uses
+   * the megh() plugin. `false` runs `vite build --watch` instead. Default true.
+   */
+  hmr?: boolean;
 };
 
 const logServe = tagged("SERVE", c.cyan);
@@ -229,17 +234,32 @@ export async function serve(opts: ServeOptions = {}): Promise<void> {
     }
   }
 
-  // ── Frontend build ──────────────────────────────────────────────────────
-  // An Inertia frontend is built by Vite into public/build. The app reads the
-  // manifest per request, so a rebuild needs no server restart.
+  // ── Frontend ────────────────────────────────────────────────────────────
+  // With the megh() plugin, Vite's dev server runs alongside the app: the
+  // plugin writes public/build/hot and @vite loads modules from the dev
+  // server, with hot module replacement. Without it (or with --no-hmr), Vite
+  // rebuilds public/build on change and the app reads the new manifest.
   const viteConfig = opts.vite === false ? null : findViteConfig(root);
   if (viteConfig) {
     const vite = findVite(root);
+    const configName = path.basename(viteConfig);
+    const hasPlugin = fs.readFileSync(viteConfig, "utf8").includes("@meghjs/core/vite");
+    const hmr = opts.hmr !== false && hasPlugin;
     if (!vite) {
-      logServe(c.yellow(`${path.basename(viteConfig)} found but Vite is not installed. Install dependencies to build the frontend.`));
+      logServe(c.yellow(`${configName} found but Vite is not installed. Install dependencies to build the frontend.`));
     } else {
-      logServe(`Building the frontend with Vite (${path.basename(viteConfig)}), watching for changes`);
-      viteBuilder = spawn(process.execPath, [vite, "build", "--watch"], {
+      // A hot file left by a dev server that didn't shut down cleanly would
+      // point @vite at a server that isn't there.
+      fs.rmSync(path.join(root, "public", "build", "hot"), { force: true });
+      if (hmr) {
+        logServe(`Starting the Vite dev server (${configName}) with hot module replacement`);
+      } else {
+        logServe(`Building the frontend with Vite (${configName}), watching for changes`);
+        if (!hasPlugin && opts.hmr !== false) {
+          logServe(c.dim("Add megh() from '@meghjs/core/vite' to the Vite plugins for hot module replacement."));
+        }
+      }
+      viteBuilder = spawn(process.execPath, hmr ? [vite, "--clearScreen", "false"] : [vite, "build", "--watch"], {
         cwd: root,
         stdio: ["ignore", "pipe", "pipe"],
         ...treeSpawnOptions,
@@ -257,7 +277,7 @@ export async function serve(opts: ServeOptions = {}): Promise<void> {
       viteBuilder.stdout?.on("data", forward);
       viteBuilder.stderr?.on("data", forward);
       viteBuilder.on("exit", (code) => {
-        if (!shuttingDown && code) logErr("VITE")(`vite build --watch exited with code ${code}.`);
+        if (!shuttingDown && code) logErr("VITE")(`Vite exited with code ${code}.`);
       });
     }
   }
@@ -271,6 +291,8 @@ export async function serve(opts: ServeOptions = {}): Promise<void> {
     if (timer) clearTimeout(timer);
     await Promise.allSettled(watchers.map((w) => w.close()));
     await Promise.allSettled([stopApp(), killTree(typeChecker, 1000), killTree(viteBuilder, 1000)]);
+    // A killed dev server can't remove its hot file; do it here.
+    if (viteBuilder) fs.rmSync(path.join(root, "public", "build", "hot"), { force: true });
     process.exit(0);
   };
   process.on("SIGINT", () => void shutdown("SIGINT"));

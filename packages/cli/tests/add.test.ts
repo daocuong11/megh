@@ -59,7 +59,8 @@ describe("megh add vite", () => {
     expect(exists("frontend", "css", "app.css")).toBe(true);
     expect(exists("frontend", "tsconfig.json")).toBe(true);
     expect(read("vite.config.mts")).toContain("input: ['frontend/app.ts']");
-    expect(read("vite.config.mts")).toContain("plugins: []");
+    expect(read("vite.config.mts")).toContain("import { megh } from '@meghjs/core/vite';");
+    expect(read("vite.config.mts")).toContain("megh({ input: ['frontend/app.ts'] }),\n  ],");
     expect(pkg().devDependencies.vite).toBeDefined();
     expect(pkg().dependencies["@fastify/static"]).toBeDefined();
     expect(pkg().scripts.build).toBe("vite build && megh build");
@@ -98,7 +99,7 @@ describe("megh add inertia", () => {
     const app = read("src", "app.ts");
     for (const call of ["useViews()", "useVite()", "useSession()", "useInertia()"]) expect(app).toContain(`app.${call};`);
     expect(read("frontend", "app.ts")).toContain("@inertiajs/svelte");
-    expect(read("vite.config.mts")).toContain("plugins: [svelte()]");
+    expect(read("vite.config.mts")).toContain("megh({ input: ['frontend/app.ts'] }),\n    svelte(),");
     expect(exists("frontend", "pages", "Home.svelte")).toBe(true);
     expect(read("views", "app.megh.html")).toContain("@vite('frontend/app.ts')");
     expect(read(".env")).toMatch(/^SESSION_SECRET=/m);
@@ -129,7 +130,7 @@ describe("megh add inertia", () => {
     addVite({ cwd: root });
     write(
       "vite.config.mts",
-      read("vite.config.mts").replace("base: '/build/',", "base: '/build/',\n  server: { port: 5174 },"),
+      read("vite.config.mts").replace("export default defineConfig({", "export default defineConfig({\n  server: { port: 5174 },"),
     );
     write("frontend/app.ts", "import './css/app.css';\nconsole.log('mine');\n");
     expect(() => addInertia({ cwd: root, framework: "vue" })).toThrow(/frontend\/app\.ts has your code/);
@@ -138,7 +139,7 @@ describe("megh add inertia", () => {
     const config = read("vite.config.mts");
     expect(config).toContain("server: { port: 5174 }");
     expect(config).toContain("import react from '@vitejs/plugin-react';");
-    expect(config).toContain("plugins: [react()]");
+    expect(config).toContain("plugins: [react(), ");
     expect(config).toContain("input: ['frontend/app.tsx', 'frontend/app.ts']");
     expect(read("frontend", "app.ts")).toContain("console.log('mine')"); // kept
   });

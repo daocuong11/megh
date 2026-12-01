@@ -463,7 +463,7 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
   }
   console.log(c.cyan(`    ${devCommand(pm)}`));
   if (inertia) {
-    console.log(`\n  ${c.dim("Home page:")} http://localhost:4000/  (megh serve also builds frontend/ with Vite)`);
+    console.log(`\n  ${c.dim("Home page:")} http://localhost:4000/  (megh serve also runs Vite, with hot module replacement)`);
     console.log(`  ${c.dim("Add a page:")} npx megh make:page Users/Show`);
   }
   if (mvc) {
