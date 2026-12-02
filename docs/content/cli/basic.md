@@ -116,8 +116,8 @@ For a single-page app with [Inertia.js](/advanced/inertia), pass `--inertia`
 and optionally the frontend framework (`vue` by default, `react` or `svelte`):
 
 ```sh
-npx @meghjs/cli new myapp --inertia          # Vue
-npx @meghjs/cli new myapp --inertia react
+npx @meghjs/cli@next new myapp --inertia     # Vue
+npx @meghjs/cli@next new myapp --inertia react
 ```
 
 It adds `useViews()`, `useVite()`, `useSession()` and `useInertia()` to
