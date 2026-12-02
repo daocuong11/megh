@@ -1,0 +1,13 @@
+<script setup lang="ts">
+import { Head } from '@inertiajs/vue3';
+
+// The props passed to Results.Inertia('{Component}', { ... }).
+defineProps<{}>();
+</script>
+
+<template>
+  <Head title="{Title}" />
+  <main>
+    <h1>{Title}</h1>
+  </main>
+</template>

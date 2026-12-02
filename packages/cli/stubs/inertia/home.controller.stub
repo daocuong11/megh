@@ -1,0 +1,16 @@
+import { ApiController, Get, Results } from '@meghjs/core';
+import { HomeService } from '../services/home.service';
+
+@ApiController('/')
+export class HomeController {
+  constructor(private readonly homeService: HomeService) {}
+
+  /**
+   * Renders frontend/pages/Home{PageExt}. A first visit gets HTML; the Inertia
+   * client gets the same page as JSON when it navigates.
+   */
+  @Get()
+  index() {
+    return Results.Inertia('Home', this.homeService.sayHello());
+  }
+}

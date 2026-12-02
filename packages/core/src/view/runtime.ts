@@ -2,6 +2,7 @@ import { TemplateError } from "./errors";
 import { requestContext } from "../observability/request-context";
 import { currentSession } from "../http/session";
 import { gate } from "../security/gate";
+import { currentVite } from "../vite/vite";
 
 /** Marks a string as already-safe HTML so `{{ }}` does not escape it again. */
 export class HtmlString {
@@ -109,6 +110,13 @@ export class RenderContext {
       SCRIPT_UNSAFE,
       (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
     );
+  }
+
+  /** `@vite('frontend/app.ts')`: the tags that load a Vite entry (see `app.useVite()`). */
+  vite(...entries: Array<string | string[]>) {
+    const vite = currentVite();
+    const list = entries.flat();
+    return list.length ? vite.tags(list) : vite.tags();
   }
 
   /** An id unique within this render, e.g. for `@react` mount points. */

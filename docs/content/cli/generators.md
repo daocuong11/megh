@@ -362,6 +362,30 @@ extends it:
 If `src/app.ts` doesn't call `app.useViews()` yet, the command says so. See
 [Views](/advanced/views).
 
+## Inertia page
+
+```sh
+npx megh make:page Users/Show      # or users.show
+# shorthand
+npx megh m:p Users/Show
+```
+
+Writes an [Inertia](/advanced/inertia) page component to
+`frontend/pages/Users/Show.vue`, which you render with
+`Results.Inertia('Users/Show', props)`. Each part of the name becomes
+PascalCase. The framework comes from the Inertia client in `package.json`:
+
+| Client in `package.json` | File |
+|--------------------------|------|
+| `@inertiajs/vue3` | `frontend/pages/Users/Show.vue` |
+| `@inertiajs/react` | `frontend/pages/Users/Show.tsx` |
+| `@inertiajs/svelte` | `frontend/pages/Users/Show.svelte` |
+
+| Option | Effect |
+|--------|--------|
+| `--framework <name>` | Use `vue`, `react` or `svelte` instead of the one found in `package.json` |
+| `-f, --force` | Overwrite an existing page |
+
 ## Events
 
 ```sh

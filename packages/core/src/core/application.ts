@@ -95,6 +95,14 @@ import { registerPlugins } from "../plugins/registry";
 import { internalLogger } from "../observability/internal-logger";
 import { ViewEngine, setViewEngine, type ViewEngineOptions } from "../view";
 import {
+  InertiaConfig,
+  installInertia,
+  inertiaValidationFilter,
+  type InertiaOptions,
+  type InertiaSharedProp,
+} from "../inertia/protocol";
+import { Vite, installVite, type ViteOptions } from "../vite/vite";
+import {
   isTypeScriptRuntime,
   resolveSourceDir,
 } from "../common/utils/path-utils";
@@ -157,6 +165,8 @@ export class MeghApplication implements IMeghApplication {
   private signalHandler: ((signal: NodeJS.Signals) => void) | null = null;
   private pluginNames: string[] = [];
   private viewEngine: ViewEngine | undefined;
+  private inertia: InertiaConfig | undefined;
+  private vite: Vite | undefined;
   private usesCache = false;
   private usesMail = false;
   private usesMessaging = false;
@@ -692,6 +702,82 @@ export class MeghApplication implements IMeghApplication {
     this.viewEngine =
       options instanceof ViewEngine ? options : new ViewEngine(options);
     setViewEngine(this.viewEngine);
+    return this;
+  }
+
+  /**
+   * Use a frontend built by Vite into `public/build`: serves the build at
+   * `/build/`, and `@vite('frontend/app.ts')` in a view prints the entry's
+   * `<link>` and `<script>` tags from the build manifest. A new build is
+   * picked up without a restart, and `useInertia()` takes its version from it.
+   *
+   *   app.useVite();
+   *   app.useVite({ buildDir: "dist/client", base: "/assets/" });
+   *
+   * The options must match `build.outDir` and `base` in vite.config.
+   */
+  useVite(options: ViteOptions = {}) {
+    this.assertNotStarted("useVite");
+    if (this.vite) {
+      throw new SystemUseError("[Megh] useVite() is already on.");
+    }
+    this.vite = new Vite(options);
+    installVite(this.fastify, this.vite);
+    if (this.vite.serve) {
+      this.fastify.register(requireStatic(), {
+        root: this.vite.buildDir,
+        prefix: this.vite.base,
+        // Leave reply.sendFile to an app's own useStaticFiles().
+        decorateReply: false,
+      });
+    }
+    return this;
+  }
+
+  /**
+   * Serve Inertia.js pages: `Results.Inertia("Users/Show", { user })` sends
+   * the root view as HTML on a first visit and the page object as JSON to
+   * the Inertia client. The root view prints the page with `@inertia`.
+   *
+   *   app.useViews({ root: "views" });
+   *   app.useInertia({ rootView: "app", version: () => manifestHash });
+   *
+   * Also answers stale asset versions with 409, turns 302 into 303 after
+   * PUT/PATCH/DELETE, and with `useSession()` flashes validation errors
+   * and sends the client back so the page's `errors` prop shows them.
+   */
+  useInertia(options: InertiaOptions = {}) {
+    this.assertNotStarted("useInertia");
+    if (this.inertia) {
+      throw new SystemUseError("[Megh] useInertia() is already on.");
+    }
+    this.inertia = new InertiaConfig(options);
+    installInertia(this.fastify, this.inertia);
+    this.errorHandler.addFallbackFilter(inertiaValidationFilter);
+    return this;
+  }
+
+  /**
+   * A prop every Inertia page gets. Route props with the same name win. A
+   * function is called per request with the request context, so it can
+   * read the session; never store per-request data in a plain value.
+   *
+   *   app.shareInertia("appName", "Megh");
+   *   app.shareInertia("flash", ({ session }) => session?.get("status"));
+   */
+  shareInertia(key: string, value: InertiaSharedProp): this;
+  shareInertia(props: Record<string, InertiaSharedProp>): this;
+  shareInertia(
+    key: string | Record<string, InertiaSharedProp>,
+    value?: InertiaSharedProp,
+  ) {
+    if (!this.inertia) {
+      throw new SystemUseError(
+        "[Megh] Call useInertia() before shareInertia().",
+      );
+    }
+    if (typeof key === "string") this.inertia.share(key, value);
+    else for (const [k, v] of Object.entries(key)) this.inertia.share(k, v);
     return this;
   }
 

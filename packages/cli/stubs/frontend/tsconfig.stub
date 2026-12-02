@@ -1,0 +1,17 @@
+{
+  // Editor settings for the browser code in frontend/. Vite builds it; the
+  // server's tsconfig.json only covers src/.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "types": ["vite/client"{ExtraTypes}]
+  },
+  "include": ["**/*"]
+}

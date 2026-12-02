@@ -1,0 +1,22 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { InertiaResult, MeghTest } from '@meghjs/core';
+import { HomeController } from './home.controller';
+
+describe('HomeController', () => {
+  let controller!: HomeController;
+
+  beforeAll(() => {
+    controller = MeghTest.getController(HomeController);
+  });
+
+  it('should be defined', () => {
+    expect(controller).toBeDefined();
+  });
+
+  it('should render the Home page', () => {
+    const result = controller.index();
+    expect(result).toBeInstanceOf(InertiaResult);
+    expect(result.component).toBe('Home');
+    expect(result.props).toEqual({ message: 'Hello World!' });
+  });
+});

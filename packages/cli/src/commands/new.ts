@@ -8,6 +8,8 @@ import { renderEntrySeeder } from "../generators/make";
 import { cliVersion, coreRange, renderStub } from "../utils/stubs";
 import { ENV_TYPES_FILE, envTypesFile } from "../utils/env-types";
 import { CLAUDE_MD, renderAgentsMd } from "../generators/agents";
+import { FRAMEWORKS, parseFramework } from "../generators/inertia";
+import { addInertia, addViews } from "../generators/add";
 
 export const PACKAGE_MANAGERS = ["npm", "yarn", "pnpm"] as const;
 export type PackageManager = (typeof PACKAGE_MANAGERS)[number];
@@ -38,6 +40,11 @@ export type NewOptions = {
   minimal?: boolean;
   /** MVC app: server-rendered views in views/ (app.useViews()) and HTML form support. */
   mvc?: boolean;
+  /**
+   * Inertia.js app: Megh controllers with Vue, React or Svelte pages in
+   * views/pages, built by Vite. `true` means Vue.
+   */
+  inertia?: string | boolean;
   force?: boolean;
   /** Skip prompts and use defaults for anything not given. */
   yes?: boolean;
@@ -110,6 +117,13 @@ async function prompt(opts: NewOptions): Promise<Answers> {
   if (opts.mvc && opts.minimal) {
     throw new CliError("--mvc adds controllers and views, which need a full project. Leave out --minimal.");
   }
+  if (opts.inertia && opts.minimal) {
+    throw new CliError("--inertia adds controllers and pages, which need a full project. Leave out --minimal.");
+  }
+  if (opts.inertia && opts.mvc) {
+    throw new CliError("Choose --mvc (server-rendered views) or --inertia (Vue/React/Svelte pages), not both.");
+  }
+  parseFramework(opts.inertia);
   if (opts.database && opts.minimal) {
     throw new CliError("--database sets up MeghORM, which needs a full project. Leave out --minimal.");
   }
@@ -252,20 +266,15 @@ function sortKeys(obj: Record<string, string>) {
   return Object.fromEntries(Object.entries(obj).sort(([a], [b]) => a.localeCompare(b)));
 }
 
-function appSource(features: Feature[], mvc = false) {
+/** src/app.ts for an API project. `--mvc` and `--inertia` add to it with `megh add`. */
+function appSource(features: Feature[]) {
   const imports: string[] = [];
   const setup: string[] = [];
-  if (mvc) {
-    setup.push(
-      `// Renders views/**/*.megh.html for Results.View('pages.home', data).\napp.useViews();\n` +
-        `// Lets HTML forms send PUT, PATCH and DELETE with @method('PUT').\napp.useMethodOverride();`,
-    );
-  }
   if (features.includes("openapi")) {
     imports.push(`import { OpenApiConfig } from './config/openapi.config';`);
   }
   if (features.includes("cors")) setup.push(`app.useCors({ origin: '*' });`);
-  if (imports.length) setup.push(`if (app.isDevelopment()) {\n  app.useOpenApi(OpenApiConfig);\n}`);
+  if (features.includes("openapi")) setup.push(`if (app.isDevelopment()) {\n  app.useOpenApi(OpenApiConfig);\n}`);
   if (features.includes("orm")) {
     setup.push(`// Connects from DATABASE_URL in .env; megh migrate uses the same setting.\napp.useMeghORM();`);
   }
@@ -317,6 +326,7 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
   const appName = path.basename(root);
   const minimal = !!opts.minimal;
   const mvc = !!opts.mvc;
+  const inertia = parseFramework(opts.inertia);
 
   if (fs.existsSync(root)) {
     if (!fs.statSync(root).isDirectory()) throw new CliError(`${root} exists and is not a directory.`);
@@ -329,7 +339,7 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
   const orm = features.includes("orm") && database ? DATABASE_SETUP[database] : undefined;
 
   console.log();
-  console.log(`  ${c.dim("Creating project:")} ${c.bold(appName)}${minimal ? c.dim(" (minimal)") : mvc ? c.dim(" (mvc)") : ""}`);
+  console.log(`  ${c.dim("Creating project:")} ${c.bold(appName)}${minimal ? c.dim(" (minimal)") : mvc ? c.dim(" (mvc)") : inertia ? c.dim(` (inertia, ${inertia})`) : ""}`);
 
   const rel = (f: string) => path.relative(cwd, f) || ".";
   const files: Array<[string, string]> = [];
@@ -339,13 +349,16 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
     add("src/app.ts", renderStub("project/app-minimal.stub"));
   } else {
     add("src/services/home.service.ts", renderStub("project/home.service.stub"));
-    if (mvc) {
+    // The layout, root view, frontend/ and app.ts setup come from `megh add` below.
+    if (inertia) {
+      add(
+        "src/controllers/home.controller.ts",
+        renderStub("inertia/home.controller.stub", { PageExt: FRAMEWORKS[inertia].ext }),
+      );
+      add("src/controllers/home.controller.spec.ts", renderStub("inertia/home.controller.spec.stub"));
+    } else if (mvc) {
       add("src/controllers/home.controller.ts", renderStub("project/home.controller.mvc.stub"));
       add("src/controllers/home.controller.spec.ts", renderStub("project/home.controller.mvc.spec.stub"));
-      add(
-        "views/layouts/app.megh.html",
-        renderStub("project/layout.view.stub", { AppTitle: titleCase(appName) || appName }),
-      );
       add("views/pages/home.megh.html", renderStub("project/home.view.stub"));
     } else {
       add("src/controllers/home.controller.ts", renderStub("project/home.controller.stub"));
@@ -360,7 +373,7 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
         }),
       );
     }
-    add("src/app.ts", appSource(features, mvc));
+    add("src/app.ts", appSource(features));
     add("vitest.config.mts", renderStub("project/vitest.config.stub"));
     add("vitest.e2e.config.mts", renderStub("project/vitest-e2e.config.stub"));
   }
@@ -391,16 +404,19 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
       Tree: minimal
         ? ""
         : "├── controllers/   # Route controllers\n├── services/      # Business logic\n├── config/        # App configuration\n",
-      Views: mvc
-        ? "views/\n├── layouts/       # Page layouts (@extends)\n└── pages/         # Pages (Results.View('pages.home'))\n\n"
-        : "",
+      Views: inertia
+        ? "views/\n└── app.megh.html  # HTML document for first visits (@vite, @inertia)\n" +
+          `frontend/          # Browser code, built by Vite into public/build\n├── ${FRAMEWORKS[inertia].entry.padEnd(16)}# Inertia client entry\n├── css/\n└── pages/           # Page components (Results.Inertia('Home'))\n\n`
+        : mvc
+          ? "views/\n├── layouts/       # Page layouts (@extends)\n└── pages/         # Pages (Results.View('pages.home'))\n\n"
+          : "",
     }),
   );
 
   // Instructions for coding agents; CLAUDE.md imports AGENTS.md for Claude Code.
   add(
     "AGENTS.md",
-    renderAgentsMd({ name: kebabCase(appName) || "megh-app", pm, minimal, mvc, orm: !!orm, ai: false }),
+    renderAgentsMd({ name: kebabCase(appName) || "megh-app", pm, minimal, mvc, inertia, orm: !!orm, ai: false }),
   );
   add("CLAUDE.md", CLAUDE_MD);
 
@@ -411,6 +427,9 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
     log.step(path.relative(root, file).split(path.sep).join("/"), "");
   }
   if (!minimal) fs.mkdirSync(path.join(root, "public"), { recursive: true });
+  // The same steps as `megh add views` / `megh add inertia` in an existing project.
+  if (mvc) addViews({ cwd: root, quiet: true });
+  if (inertia) addInertia({ cwd: root, quiet: true, framework: inertia });
 
   if (!opts.skipGit && process.env.MEGH_SKIP_GIT !== "1") {
     const git = initGit(root);
@@ -443,6 +462,10 @@ export async function createApplication(name: string, opts: NewOptions = {}): Pr
     console.log(c.cyan("    npx megh migrate --seed"));
   }
   console.log(c.cyan(`    ${devCommand(pm)}`));
+  if (inertia) {
+    console.log(`\n  ${c.dim("Home page:")} http://localhost:4000/  (megh serve also runs Vite, with hot module replacement)`);
+    console.log(`  ${c.dim("Add a page:")} npx megh make:page Users/Show`);
+  }
   if (mvc) {
     console.log(`\n  ${c.dim("Home page:")} http://localhost:4000/`);
     console.log(`  ${c.dim("Add a page:")} npx megh make:view pages.about`);

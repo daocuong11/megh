@@ -296,6 +296,12 @@ On multipart routes `@Body()` holds the `@fastify/multipart` parts
 yourself; [File Uploads](/advanced/file-uploads) covers saving the file.
 :::
 
+## JavaScript and CSS
+
+Put browser code in `frontend/`, not in `views/`: `views/` holds only
+`.megh.html` templates. `npx megh add vite` sets up Vite, and
+`@vite('frontend/app.ts')` in a layout loads the build. See [Vite](/advanced/vite).
+
 ## Custom directives
 
 A directive returns JavaScript source. Append to `__out` to print, and use

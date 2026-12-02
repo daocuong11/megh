@@ -12,6 +12,11 @@
       "require": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./vite": {
+      "types": "./dist/vite/plugin.d.ts",
+      "require": "./dist/vite/plugin.js",
+      "default": "./dist/vite/plugin.js"
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": true,
