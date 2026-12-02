@@ -159,6 +159,22 @@ imports, and you get a clear install hint the moment a feature needs one:
 | Image transforms | `sharp` |
 | Pretty dev logs | `pino-pretty` (dev dependency) |
 
+## Trying the next release
+
+`npm install` gives you the latest release. Before a new release is final,
+prereleases of it (versions like `0.8.0-next.0`) are published under the
+`next` tag:
+
+```sh
+npx @meghjs/cli@next new myapi     # a new project on the next release
+npm install @meghjs/core@next @meghjs/cli@next   # move a project to it
+```
+
+The [docs for the next release](https://meghjs.github.io/next/) cover the new
+APIs, and its upgrade guide lists the breaking changes. A version range such
+as `^0.7.3` never installs a prerelease, so `npm update` keeps you on the
+latest release until you choose `@next`.
+
 ## Module format
 
 `@meghjs/core` ships a single CommonJS build. ESM projects can still

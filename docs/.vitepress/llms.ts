@@ -4,8 +4,9 @@
 // - /<page>.md: each page as plain markdown, beside its HTML
 import fs from 'node:fs';
 import path from 'node:path';
+import { SITE } from './channel';
 
-export const SITE = 'https://meghjs.github.io';
+export { SITE };
 
 type SidebarItem = { text?: string; link?: string; items?: SidebarItem[] };
 type Page = { link: string; file: string; title: string; description: string; body: string };

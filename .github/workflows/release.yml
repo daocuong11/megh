@@ -2,7 +2,8 @@ name: Release
 
 # `npm run release` (lerna version) bumps every package, commits, and pushes a
 # v* tag. This workflow then publishes each public package whose version is
-# not on npm yet.
+# not on npm yet. Stable versions (from main) go to the `latest` dist-tag;
+# prereleases such as v0.8.0-next.0 (from release/x.y.z) go to `next`.
 on:
   push:
     tags:
@@ -43,8 +44,11 @@ jobs:
       - name: Test
         run: npm test
 
+      # Prereleases (0.8.0-next.0, from a release/x.y.z branch) go to the `next`
+      # dist-tag; stable versions go to `latest`. Without --pre-dist-tag a
+      # prerelease would become `latest`, the default `npm install`.
       - name: Publish to npm
-        run: npx lerna publish from-package --yes
+        run: npx lerna publish from-package --yes --pre-dist-tag next
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: true

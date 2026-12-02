@@ -1,5 +1,12 @@
 # Runs in meghjs/meghjs.github.io, not in this repo: `npm run mirror`
 # (scripts/mirror.sh) pushes docs/ there as the repo root. Keep it here.
+#
+# One Pages site, two builds:
+#   main -> https://meghjs.github.io/       docs for the latest release
+#   next -> https://meghjs.github.io/next/  docs for the coming release
+#           (`npm run mirror:next` pushes a release/x.y.z branch there)
+# Without a `next` branch, /next/ serves the latest docs, so its links never break.
+# Both branches carry this file; a push to either rebuilds the whole site.
 # https://github.com/actions/deploy-pages#usage
 name: Deploy to GitHub Pages
 on:
@@ -7,23 +14,54 @@ on:
   push:
     branches:
       - main
+      - next
+concurrency:
+  group: pages
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out main (latest)
+        uses: actions/checkout@v4
         with:
+          ref: main
+          path: latest
           fetch-depth: 0 # full history for "last updated" dates
+      - name: Pick the branch for /next/
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}" next >/dev/null; then
+            echo "NEXT_REF=next" >> "$GITHUB_ENV"
+          else
+            echo "NEXT_REF=main" >> "$GITHUB_ENV"
+          fi
+      - name: Check out ${{ env.NEXT_REF }} (next)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.NEXT_REF }}
+          path: next
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-      - run: npm ci
-      - run: npm run build
+          cache-dependency-path: |
+            latest/package-lock.json
+            next/package-lock.json
+      - name: Build latest (/)
+        working-directory: latest
+        run: npm ci && npm run build
+      - name: Build next (/next/)
+        working-directory: next
+        env:
+          DOCS_CHANNEL: next
+        run: npm ci && npm run build
+      - name: Put next under /next/
+        run: cp -r next/.vitepress/dist latest/.vitepress/dist/next
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./.vitepress/dist
+          path: ./latest/.vitepress/dist
   # Deployment job
   deploy:
     # Add a dependency to the build job

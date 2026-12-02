@@ -15,6 +15,7 @@
     "docs:dev": "npm run dev --prefix docs",
     "docs:build": "npm run build --prefix docs",
     "mirror": "bash scripts/mirror.sh",
+    "mirror:next": "bash scripts/mirror.sh docs-next",
     "prepare": "husky",
     "version": "node scripts/sync-peer-ranges.js && node scripts/sync-docs-version.js"
   },
