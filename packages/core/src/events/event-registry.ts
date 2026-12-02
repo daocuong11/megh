@@ -6,8 +6,12 @@ import { AsyncLocalStorage } from "async_hooks";
 import { Container } from "../di";
 import { SocketIoServer } from "../realtime/websocket";
 import { internalLogger } from "../observability/internal-logger";
+import { Messaging } from "../messaging/bus";
 
 const logger = internalLogger("events");
+
+/** Set by `@DistributedEvent` (events/distributed.ts) on an event class. */
+const DISTRIBUTED_EVENT_TYPE = Symbol.for("megh:event:type");
 
 // ─── Broadcast & Options ────────────────────────────────────
 
@@ -44,6 +48,7 @@ export type DispatchOption =
       /** Extra attempts per listener after the first. */
       retry?: number;
       retryDelay?: number; // milliseconds
+      outbox?: boolean;
     }
   | {
       broadcast?: BroadcastOption;
@@ -51,6 +56,13 @@ export type DispatchOption =
       delay?: DelayInput;
       retry?: never;
       retryDelay?: never;
+      /**
+       * For a `@DistributedEvent`: store it in the outbox so it commits with
+       * the current transaction (`true`), or publish it directly (`false`).
+       * Defaults to the outbox inside a transaction when `messaging.outbox`
+       * is on.
+       */
+      outbox?: boolean;
     };
 
 const defaultDispatchOption: DispatchOption = {
@@ -457,8 +469,32 @@ export class EventDispatcher {
     const finalOption: DispatchOption = option ?? defaultDispatchOption;
     const wait = parseDelay(finalOption.delay);
 
+    // Messaging.fake(): record it; no listener, broadcast or publish runs.
+    const fake = Messaging.fakeRecorder;
+    if (fake) {
+      fake.record({ kind: "event", event, delay: wait || undefined });
+      return;
+    }
+
     if (finalOption.broadcast) {
       await handleBroadcast(event, finalOption.broadcast);
+    }
+
+    // A @DistributedEvent goes on the transport: @Listener classes receive it
+    // there, on whichever replica. Listeners registered by hand in this
+    // process still run below.
+    const wireType = (event.constructor as any)[DISTRIBUTED_EVENT_TYPE] as
+      string | undefined;
+    if (wireType) {
+      await Messaging.publish(
+        wireType,
+        {
+          name: event.name,
+          timestamp: event.timestamp,
+          payload: event.payload,
+        },
+        { delay: wait || undefined, outbox: finalOption.outbox },
+      );
     }
 
     const entries = this.registry.claim(event);

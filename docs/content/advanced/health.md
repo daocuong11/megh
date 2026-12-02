@@ -34,7 +34,8 @@ app
 }
 ```
 
-Megh ORM registers the `database` check itself (`select 1`), so you only add
+Megh ORM registers the `database` check itself (`select 1`), and
+`useMessaging()` a `messaging` check that pings the broker, so you only add
 checks for the services you connect to yourself.
 
 ## Checks

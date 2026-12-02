@@ -7,6 +7,7 @@ import { serve } from "./commands/serve";
 import { start } from "./commands/start";
 import { CliError } from "./errors";
 import { dbSeed, migrate, migrateRefresh, migrateReset, migrateRollback, migrateStatus } from "./commands/migrate";
+import { messagingFailedAct, messagingFailedList } from "./commands/messaging";
 import {
   makeConfig,
   makeController,
@@ -20,6 +21,7 @@ import {
   makeWorker,
   makeMiddleware,
   makeMigration,
+  makeMessaging,
   makeModel,
   makeResource,
   makeSeeder,
@@ -38,6 +40,8 @@ import { cliVersion } from "./utils/stubs";
 import { withReview } from "./utils/changes";
 import { findProjectRoot } from "./utils/project";
 import { makeAgents } from "./generators/agents";
+import { INERTIA_FRAMEWORKS, makePage } from "./generators/inertia";
+import { ADD_FEATURES, add } from "./generators/add";
 
 export type RunOptions = {
   /** Working directory for the command. Defaults to `process.cwd()`. */
@@ -130,6 +134,10 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     .argument("<name>", "Project directory (created if missing); `.` for the current directory")
     .option("-m, --minimal", "Minimal app: a single functional route, no controllers, services or tests")
     .option("--mvc", "MVC app: server-rendered .megh.html views in views/, with HTML form support")
+    .option(
+      "--inertia [framework]",
+      `Inertia.js app: ${INERTIA_FRAMEWORKS.join(", ")} pages in views/pages, built by Vite (default: vue)`,
+    )
     .option("-f, --force", "Scaffold into a non-empty directory, overwriting generated files")
     .option("-y, --yes", "Skip prompts and use defaults (npm, openapi)")
     .option("--pm <manager>", `Package manager: ${PACKAGE_MANAGERS.join(", ")}`)
@@ -144,12 +152,39 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
       await createApplication(name, { cwd: cwd(), ...o });
     });
 
+  sub("add", "Add a layer to an existing project: views (.megh.html), vite (frontend/), inertia (pages)")
+    .argument("<feature>", ADD_FEATURES.join(", "))
+    .argument("[framework]", `For inertia: ${INERTIA_FRAMEWORKS.join(", ")} (default: vue)`)
+    .option("-f, --force", "Replace files Megh generated even if you changed them (shows the changes first)")
+    .option("-y, --yes", "Don't prompt: apply changes to existing files without asking")
+    .option("--dry-run", "Show the changes without keeping them")
+    .addHelpText(
+      "after",
+      "\nExamples:\n  megh add views\n  megh add vite\n  megh add inertia react\n\n" +
+        "Each one edits src/app.ts and package.json, and keeps files you already have.",
+    )
+    .action(async (feature: string, framework: string | undefined, o) => {
+      if (framework && feature !== "inertia") {
+        throw new CliError(`Only \`megh add inertia\` takes a framework.`);
+      }
+      await review(o, () => add(feature, framework, { cwd: cwd(), force: o.force }), false);
+    });
+
   sub("serve", "Start the dev server: compile src/ with SWC, run the app, reload on changes")
     .option("--entry <file>", "Entry file, overriding megh.entry / main in package.json")
     .option("--no-type-check", "Do not run `tsc --noEmit --watch` alongside the server")
     .option("--debounce <ms>", "Wait this long for more file changes before reloading", parseInteger, 200)
+    .option("--no-vite", "Do not run Vite alongside the server when the project has a vite.config")
+    .option("--no-hmr", "Run `vite build --watch` instead of Vite's dev server (no hot module replacement)")
     .action(async (o) => {
-      await serve({ cwd: cwd(), entry: o.entry, typeCheck: o.typeCheck, debounce: o.debounce });
+      await serve({
+        cwd: cwd(),
+        entry: o.entry,
+        typeCheck: o.typeCheck,
+        debounce: o.debounce,
+        vite: o.vite,
+        hmr: o.hmr,
+      });
     });
 
   sub("build", "Compile with tsc (tsconfig.build.json, else tsconfig.json) and copy assets")
@@ -259,6 +294,37 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     .option("-y, --yes", "Apply changes to existing files without asking")
     .action(async (name: string, o) => {
       await review(o, () => makeMigration(name, { cwd: cwd(), create: o.create, table: o.table, force: o.force }));
+    });
+
+  sub("make:messaging", "Create the migration for the messaging tables (outbox, scheduler locks, dedupe)")
+    .option("-f, --force", "Write it even if one exists")
+    .option("-y, --yes", "Apply changes to existing files without asking")
+    .action(async (o) => {
+      await review(o, () => makeMessaging({ cwd: cwd(), force: o.force }));
+    });
+
+  // ── Messaging ───────────────────────────────────────────────────────────
+  sub("messaging:failed", "List messages that failed after their retries (dead letters), or retry / discard them")
+    .argument("[action]", "list (default), retry or discard")
+    .argument("[id]", "Dead letter ID, for retry and discard")
+    .option("--all", "With retry or discard: every dead letter")
+    .option("--limit <n>", "With list: show at most n", parseInteger, 100)
+    .option("--json", "With list: print JSON")
+    .addHelpText(
+      "after",
+      "\nConnects from MEGH_MESSAGING_TRANSPORT and MEGH_MESSAGING_URL in the environment or .env,\n" +
+        "using the project's @meghjs/core. Retrying sends the message again to the one listener\n" +
+        "group that failed; the others don't see it twice.",
+    )
+    .action((action: string | undefined, id: string | undefined, o) => {
+      const act = action ?? "list";
+      if (act === "list") {
+        messagingFailedList({ cwd: cwd(), json: o.json, limit: o.limit });
+      } else if (act === "retry" || act === "discard") {
+        messagingFailedAct(act, id, { cwd: cwd(), all: o.all });
+      } else {
+        throw new CliError(`Unknown action "${act}": use list, retry or discard.`);
+      }
     });
 
   sub("make:seeder", "Create a seeder in src/database/seeders/<name>.seeder.ts")
@@ -453,6 +519,12 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
       // With --no-layout defined, commander sets layout to true when neither flag is given.
       const layout = o.layout === true ? undefined : (o.layout as string | false);
       await review(o, () => makeView(name, { cwd: cwd(), force: o.force, layout, component: o.component }));
+    });
+
+  make("make:page", ["m:p"], "Create an Inertia page in views/pages/<Name> (e.g. Users/Show), for Vue, React or Svelte", false)
+    .option("--framework <name>", `Override the framework found in package.json: ${INERTIA_FRAMEWORKS.join(", ")}`)
+    .action(async (name: string, o) => {
+      await review(o, () => makePage(name, { cwd: cwd(), force: o.force, framework: o.framework }));
     });
 
   make("make:dto", ["m:dto"], "Create a DTO in src/dtos/<name>.dto.ts")

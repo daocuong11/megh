@@ -39,6 +39,12 @@ export const DIRECTIVES: Record<string, DirectiveDoc> = {
   endjs: { syntax: '@endjs', doc: 'Closes `@js`.' },
   json: { syntax: '@json(value)', doc: 'Prints `value` as JSON that is safe inside `<script>`.', args: '${1:value}' },
   csrf: { syntax: '@csrf', doc: 'Hidden `_token` input with `csrfToken` from the view data.' },
+  vite: {
+    syntax: "@vite('frontend/app.ts')",
+    doc: 'The `<link>` and `<script>` tags for a Vite entry, from the build manifest. Needs `app.useVite()`.',
+    args: '\'${1:frontend/app.ts}\'',
+  },
+  inertia: { syntax: '@inertia', doc: 'The Inertia page-data script and mount element. Use it once, in the root view set by `app.useInertia()`.' },
   method: {
     syntax: "@method('PUT')",
     doc: 'Hidden `_method` input. With `app.useMethodOverride()`, a form POST reaches the PUT, PATCH or DELETE route. Put it before any file input.',

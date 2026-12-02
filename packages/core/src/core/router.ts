@@ -84,6 +84,8 @@ import {
 import mime from "mime";
 import { HTTPMethods, FastifyInstance } from "fastify";
 import { ViewResult, sendView } from "../view/result";
+import { InertiaResult } from "../inertia/result";
+import { sendInertia } from "../inertia/protocol";
 import { assertParamTypes } from "../http/params";
 import {
   ROUTE_DESCRIPTOR_CONFIG_KEY,
@@ -240,6 +242,7 @@ function sendResult(res: any, result: any, httpCode?: number) {
   // The handler answered itself, e.g. after `reply.hijack()` to stream.
   if (res.sent) return res;
   if (result instanceof ViewResult) return sendView(res, result);
+  if (result instanceof InertiaResult) return sendInertia(res, result);
   if (result instanceof HttpResult) {
     res.code(result.statusCode);
     for (const [name, value] of Object.entries(result.headers)) {

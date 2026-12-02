@@ -22,6 +22,12 @@ export * from "./validator";
 // ─── Views ───────────────────────────────────────────────────────────────────
 export * from "./view";
 
+// ─── Inertia ─────────────────────────────────────────────────────────────────
+export * from "./inertia";
+
+// ─── Vite ────────────────────────────────────────────────────────────────────
+export * from "./vite";
+
 // ─── OpenAPI ─────────────────────────────────────────────────────────────────
 export * from "./openapi";
 
@@ -39,9 +45,12 @@ export * from "./events";
 
 // ─── Queue ───────────────────────────────────────────────────────────────────
 export * from "./queue";
-// `export *` does not forward type-only re-exports, so surface the BullMQ job
+// `export *` does not forward type-only re-exports, so surface the job
 // types explicitly for consumers writing handler signatures.
-export type { Job, JobsOptions } from "./queue/queue";
+export type { Job, JobOptions, JobState } from "./queue/queue";
+
+// ─── Messaging ───────────────────────────────────────────────────────────────
+export * from "./messaging";
 
 // ─── Mail ────────────────────────────────────────────────────────────────────
 export * from "./mail";

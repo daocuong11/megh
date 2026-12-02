@@ -152,12 +152,14 @@ imports, and you get a clear install hint the moment a feature needs one:
 | Models and migrations (`useMeghORM`) | a driver: `pg`, `mysql2`, `better-sqlite3`, or `tedious` + `tarn` |
 | TypeORM (alternative to MeghORM) | `@meghjs/data`, `typeorm` + a driver (`pg`, `mysql2`, `sqlite3`, `better-sqlite3`, `mssql`) |
 | Knex (alternative to MeghORM) | `@meghjs/data`, `knex` + a driver |
-| Queues | `bullmq`, `ioredis` (not needed with the `memory`/`sync` drivers) |
-| Redis cache | `ioredis` |
 | Websockets | `socket.io`, `fastify-socket.io` |
 | `@react` islands in [views](/advanced/views#react) | `@swc/core` |
 | Image transforms | `sharp` |
 | Pretty dev logs | `pino-pretty` (dev dependency) |
+
+Queues, [messaging](/advanced/messaging), the Redis cache and the Redis rate
+limit store need nothing extra: BullMQ, the Redis client (`@redis/client`)
+and the RabbitMQ client (`amqplib`) are dependencies of `@meghjs/core`.
 
 ## Trying the next release
 

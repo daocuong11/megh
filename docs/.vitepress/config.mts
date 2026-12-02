@@ -43,6 +43,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
   {
     text: 'Techniques',
     items: [
+      { text: 'Messaging', link: '/advanced/messaging' },
       { text: 'Events', link: '/advanced/events' },
       { text: 'Queue', link: '/advanced/queue' },
       { text: 'Mail', link: '/advanced/mail' },
@@ -50,6 +51,8 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Caching', link: '/advanced/caching' },
       { text: 'File Uploads', link: '/advanced/file-uploads' },
       { text: 'Views', link: '/advanced/views' },
+      { text: 'Vite', link: '/advanced/vite' },
+      { text: 'Inertia.js', link: '/advanced/inertia' },
       { text: 'Sessions', link: '/advanced/sessions' },
       { text: 'Logging', link: '/advanced/logging' },
       { text: 'Health Checks', link: '/advanced/health' },
@@ -170,7 +173,7 @@ export default defineConfigWithTheme<ThemeConfig>({
       { text: 'AI', link: '/ai/mcp', activeMatch: '^/ai/' },
       { text: 'Reference', link: '/reference/api', activeMatch: '^/reference/' },
       {
-        text: 'v0.7.3',
+        text: 'v0.8.0-next',
         items: [
           CHANNEL === 'next'
             ? { text: 'Docs for the latest release', link: LATEST_URL }

@@ -1,99 +1,114 @@
 import "reflect-metadata";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// bullmq is an optional peer dependency, loaded lazily through
-// loadPackageFromClient. Stub that loader so these tests exercise Megh's
-// own wiring without needing a Redis server.
-const queueInstances: any[] = [];
-const workerInstances: any[] = [];
+// BullMQ is the Redis engine behind MeghQueue. Replace it with fakes so these
+// tests exercise Megh's own wiring without a Redis server.
+const { queueInstances, workerInstances, FakeQueue, FakeWorker } = vi.hoisted(
+  () => {
+    const queueInstances: any[] = [];
+    const workerInstances: any[] = [];
 
-class FakeQueue {
-  name: string;
-  opts: any;
-  added: Array<{ name: string; data: any; options: any }> = [];
-  closed = false;
+    class FakeQueue {
+      name: string;
+      opts: any;
+      added: Array<{ name: string; data: any; options: any }> = [];
+      closed = false;
 
-  constructor(name: string, opts?: any) {
-    this.name = name;
-    this.opts = opts;
-    queueInstances.push(this);
-  }
+      constructor(name: string, opts?: any) {
+        this.name = name;
+        this.opts = opts;
+        queueInstances.push(this);
+      }
 
-  add(name: string, data: any, options?: any) {
-    const job = { name, data, options };
-    this.added.push(job);
-    return Promise.resolve(job);
-  }
+      on() {
+        return this;
+      }
+      add(name: string, data: any, options?: any) {
+        const job = { name, data, options };
+        this.added.push(job);
+        return Promise.resolve(job);
+      }
+      async pause() {}
+      async resume() {}
+      async close() {
+        this.closed = true;
+      }
+      async getJob() {
+        return undefined;
+      }
+      async getJobs() {
+        return [];
+      }
+      async clean() {
+        return [];
+      }
+    }
 
-  async pause() {}
-  async resume() {}
-  async close() {
-    this.closed = true;
-  }
-  async getJob() {
-    return undefined;
-  }
-  async getJobs() {
-    return [];
-  }
-  async clean() {
-    return [];
-  }
-}
+    class FakeWorker {
+      name: string;
+      processor: (job: any) => Promise<any>;
+      opts: any;
+      listeners: Record<string, Function[]> = {};
+      closed = false;
 
-class FakeWorker {
-  name: string;
-  processor: (job: any) => Promise<any>;
-  opts: any;
-  listeners: Record<string, Function[]> = {};
-  closed = false;
+      constructor(
+        name: string,
+        processor: (job: any) => Promise<any>,
+        opts?: any,
+      ) {
+        this.name = name;
+        this.processor = processor;
+        this.opts = opts;
+        workerInstances.push(this);
+      }
 
-  constructor(name: string, processor: (job: any) => Promise<any>, opts?: any) {
-    this.name = name;
-    this.processor = processor;
-    this.opts = opts;
-    workerInstances.push(this);
-  }
+      on(event: string, fn: Function) {
+        (this.listeners[event] ??= []).push(fn);
+        return this;
+      }
 
-  on(event: string, fn: Function) {
-    (this.listeners[event] ??= []).push(fn);
-    return this;
-  }
+      async close() {
+        this.closed = true;
+      }
+    }
 
-  async close() {
-    this.closed = true;
-  }
-}
+    return { queueInstances, workerInstances, FakeQueue, FakeWorker };
+  },
+);
 
-vi.mock("../common/utils/common-utils", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("../common/utils/common-utils")>();
-  return {
-    ...actual,
-    loadPackageFromClient: vi.fn((name: string) => {
-      if (name === "bullmq") return { Queue: FakeQueue, Worker: FakeWorker };
-      return actual.loadPackageFromClient(name);
-    }),
-  };
-});
+vi.mock("bullmq", () => ({ Queue: FakeQueue, Worker: FakeWorker }));
 
 import { MeghQueue, JobHandler, Queue } from "./queue";
+import { setQueueTransport } from "./backends";
 
 beforeEach(() => {
   queueInstances.length = 0;
   workerInstances.length = 0;
+  // These tests cover the BullMQ (redis) backend; memory is the default.
+  setQueueTransport("redis");
+});
+
+afterEach(() => {
+  setQueueTransport(undefined);
+  vi.unstubAllEnvs();
 });
 
 describe("MeghQueue", () => {
   class PlainQueue extends MeghQueue<{ id: number }> {}
 
-  it("creates the underlying queue with the given name and options", () => {
-    const opts = { connection: { host: "localhost" } } as any;
-    const q = new PlainQueue("emails", opts);
+  it("creates the BullMQ queue with a node-redis connection and Megh's prefix", () => {
+    const q = new PlainQueue("emails", {
+      redis: { url: "redis://cache:6380", prefix: "shop" },
+    });
 
-    expect(q.getQueue()).toBeInstanceOf(FakeQueue);
-    expect((q.getQueue() as any).name).toBe("emails");
-    expect((q.getQueue() as any).opts).toBe(opts);
+    const raw = q.raw() as any;
+    expect(q.transport).toBe("redis");
+    expect(raw).toBeInstanceOf(FakeQueue);
+    expect(raw.name).toBe("emails");
+    expect(raw.opts.prefix).toBe("shop:bull");
+    // A node-redis client (not ioredis): BullMQ detects it by sendCommand + isOpen.
+    expect(typeof raw.opts.connection.sendCommand).toBe("function");
+    expect("isOpen" in raw.opts.connection).toBe(true);
   });
 
   it("does not start a worker when there is nothing to process", () => {
@@ -106,7 +121,7 @@ describe("MeghQueue", () => {
       const q = new PlainQueue("emails");
       await q.add({ id: 1 });
 
-      const [job] = (q.getQueue() as any).added;
+      const [job] = (q.raw() as any).added;
       expect(job.name).toBe("emails");
       expect(job.data).toEqual({ id: 1 });
     });
@@ -115,7 +130,7 @@ describe("MeghQueue", () => {
       const q = new PlainQueue("emails");
       await q.add("welcome", { id: 1 });
 
-      const [job] = (q.getQueue() as any).added;
+      const [job] = (q.raw() as any).added;
       expect(job.name).toBe("welcome");
       expect(job.data).toEqual({ id: 1 });
     });
@@ -124,14 +139,14 @@ describe("MeghQueue", () => {
       const q = new PlainQueue("emails");
       await q.delay({ id: 1 }, 500);
 
-      expect((q.getQueue() as any).added[0].options.delay).toBe(500);
+      expect((q.raw() as any).added[0].options.delay).toBe(500);
     });
 
     it("applies a delay to a named job", async () => {
       const q = new PlainQueue("emails");
       await q.delay("welcome", { id: 1 }, 500);
 
-      const [job] = (q.getQueue() as any).added;
+      const [job] = (q.raw() as any).added;
       expect(job.name).toBe("welcome");
       expect(job.options.delay).toBe(500);
     });
@@ -141,7 +156,7 @@ describe("MeghQueue", () => {
       await q.dispatch("welcome", { id: 1 });
       await q.dispatch("reminder", { id: 2 }, 1000);
 
-      const added = (q.getQueue() as any).added;
+      const added = (q.raw() as any).added;
       expect(added[0].name).toBe("welcome");
       expect(added[0].options?.delay).toBeUndefined();
       expect(added[1].options.delay).toBe(1000);
@@ -174,7 +189,7 @@ describe("MeghQueue", () => {
       await worker.processor({ name: "reminder", data: {} });
 
       expect(seen).toEqual(["welcome", "reminder"]);
-      expect(q.getWorker()).toBe(worker);
+      expect(q.hasWorker()).toBe(true);
     });
 
     // Regression: metadata was written to the declaring prototype but read from
@@ -341,7 +356,7 @@ describe("MeghQueue", () => {
       await q.close();
 
       expect(workerInstances[0].closed).toBe(true);
-      expect((q.getQueue() as any).closed).toBe(true);
+      expect((q.raw() as any).closed).toBe(true);
     });
   });
 
@@ -355,8 +370,8 @@ describe("MeghQueue", () => {
 
       const q = new DecoratedQueue();
 
-      expect((q.getQueue() as any).name).toBe("decorated");
-      expect(q.getWorker()).toBeDefined();
+      expect((q.raw() as any).name).toBe("decorated");
+      expect(q.hasWorker()).toBe(true);
     });
 
     it("keeps the original class name", () => {
@@ -377,6 +392,79 @@ describe("MeghQueue", () => {
         workerInstances[0].processor({ name: "any", data: {} }),
       ).resolves.toBe("from-config");
       expect(handler).toHaveBeenCalled();
+    });
+  });
+
+  describe("transport", () => {
+    it("reports attemptsMade counting the current attempt", async () => {
+      let seen = -1;
+      class Q extends MeghQueue<any> {
+        async handler(job: any) {
+          seen = job.attemptsMade;
+        }
+      }
+      new Q("emails").startWorker();
+      // BullMQ passes 0 on the first run; handlers see 1, as on every transport.
+      await workerInstances[0].processor({
+        name: "x",
+        data: {},
+        attemptsMade: 0,
+      });
+      expect(seen).toBe(1);
+    });
+
+    it("defaults to memory when nothing picks a transport", () => {
+      setQueueTransport(undefined);
+      vi.stubEnv("MEGH_QUEUE_TRANSPORT", "");
+      vi.stubEnv("MEGH_MESSAGING_TRANSPORT", "");
+      const q = new PlainQueue("emails");
+      expect(q.transport).toBe("memory");
+      expect(queueInstances).toHaveLength(0);
+    });
+
+    it("reads MEGH_QUEUE_TRANSPORT", () => {
+      setQueueTransport(undefined);
+      vi.stubEnv("MEGH_QUEUE_TRANSPORT", "redis");
+      expect(new PlainQueue("emails").transport).toBe("redis");
+    });
+
+    it("refuses an implicit memory queue in production", () => {
+      setQueueTransport(undefined);
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("MEGH_QUEUE_TRANSPORT", "");
+      vi.stubEnv("MEGH_MESSAGING_TRANSPORT", "");
+      expect(() => new PlainQueue("emails")).toThrow(
+        /would run in memory in production/,
+      );
+    });
+
+    it("allows memory in production when chosen explicitly", () => {
+      setQueueTransport(undefined);
+      vi.stubEnv("NODE_ENV", "production");
+      expect(new PlainQueue("emails", { transport: "memory" }).transport).toBe(
+        "memory",
+      );
+    });
+
+    it("keeps BullMQ's default key prefix, so queued jobs survive an upgrade", () => {
+      const q = new PlainQueue("emails");
+      expect((q.raw() as any).opts.prefix).toBe("bull");
+    });
+
+    it("refuses a clear-text remote Redis for queues in production", () => {
+      setQueueTransport(undefined);
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("MEGH_QUEUE_TRANSPORT", "redis");
+      vi.stubEnv("MEGH_REDIS_URL", "redis://cache.internal:6379");
+      expect(() => new PlainQueue("emails")).toThrow(/Refusing a non-TLS/);
+      vi.stubEnv("MEGH_REDIS_URL", "rediss://cache.internal:6380");
+      expect(new PlainQueue("emails").transport).toBe("redis");
+    });
+
+    it("rejects an unknown transport", () => {
+      expect(() => setQueueTransport("kafka" as any)).toThrow(
+        /Unknown queue transport "kafka"/,
+      );
     });
   });
 });

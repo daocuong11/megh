@@ -3,6 +3,7 @@ import path from "path";
 import { CliError } from "../errors";
 import { log } from "../utils/log";
 import { requireProjectRoot } from "../utils/project";
+import { FRAMEWORKS, detectFramework, type InertiaFramework } from "./inertia";
 
 /** What AGENTS.md describes about a project. */
 export type AgentsProfile = {
@@ -12,6 +13,8 @@ export type AgentsProfile = {
   minimal: boolean;
   /** Server-rendered views in views/. */
   mvc: boolean;
+  /** Inertia.js pages in views/pages, built by Vite. */
+  inertia?: InertiaFramework;
   /** MeghORM with migrations in src/database/migrations. */
   orm: boolean;
   /** @meghjs/ai is installed. */
@@ -64,8 +67,14 @@ export function renderAgentsMd(p: AgentsProfile): string {
       "`make:event`, `make:listener`, `make:queue`, `make:task`, `make:mail`" +
       (p.orm ? ", `make:model`, `make:resource` (DTOs, service and controller for a model), `make:seeder`, `make:factory`" : "") +
       (p.mvc ? ", `make:view`" : "") +
+      (p.inertia ? ", `make:page` (an Inertia page in frontend/pages)" : "") +
       (p.minimal ? "" : ", `make:test`") +
       ". `npx megh --help` lists them all.",
+  );
+  line();
+  line(
+    "Add a layer with `npx megh add views` (server-rendered `.megh.html`), `npx megh add vite` (browser code in `frontend/`) " +
+      "or `npx megh add inertia [vue|react|svelte]`, instead of wiring it up by hand.",
   );
   line();
   line("## Layout");
@@ -78,6 +87,14 @@ export function renderAgentsMd(p: AgentsProfile): string {
     line("- `src/dtos/*.dto.ts`: request bodies and queries. `src/config/*.config.ts`: typed settings from `.env`.");
     if (p.orm) line("- `src/models/`, `src/database/migrations/`, `src/database/seeders/`: MeghORM models and schema.");
     if (p.mvc) line("- `views/**/*.megh.html`: server-rendered views, returned with `Results.View('pages.home', data)`.");
+    if (p.inertia) {
+      const ext = FRAMEWORKS[p.inertia].ext;
+      line(
+        `- \`frontend/pages/**/*${ext}\`: Inertia pages (${p.inertia}), returned with \`Results.Inertia('Users/Show', props)\`. ` +
+          "`views/app.megh.html` is the HTML document. Browser code lives in `frontend/`; Vite builds it into `public/build` " +
+          "(`megh serve` runs the Vite dev server with hot module replacement). Keep `.megh.html` in `views/` and browser code in `frontend/`.",
+      );
+    }
     line("- Tests sit next to the code: `home.controller.spec.ts` beside `home.controller.ts`.");
   }
   line("- `megh-env.d.ts`: types added by Megh plugins. Don't edit it.");
@@ -144,7 +161,8 @@ export function detectProfile(root: string): AgentsProfile {
     name: pkg.name || path.basename(root),
     pm: exists("pnpm-lock.yaml") ? "pnpm" : exists("yarn.lock") ? "yarn" : "npm",
     minimal: !pkg.scripts?.test,
-    mvc: exists("views"),
+    mvc: exists("views") && !detectFramework(root),
+    inertia: detectFramework(root),
     orm: exists("src/database/migrations"),
     ai: "@meghjs/ai" in deps,
   };

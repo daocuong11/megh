@@ -12,6 +12,11 @@
       "require": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./vite": {
+      "types": "./dist/vite/plugin.d.ts",
+      "require": "./dist/vite/plugin.js",
+      "default": "./dist/vite/plugin.js"
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": true,
@@ -56,6 +61,9 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@redis/client": "^6.4.0",
+    "amqplib": "^2.4.2",
+    "bullmq": "^6.7.10",
     "dotenv": "^17.3.1",
     "fastify": "^5.1.0",
     "kysely": "^0.29.7",
@@ -75,12 +83,9 @@
     "@scalar/fastify-api-reference": "^1.0.0",
     "@swc/core": ">=1.3.0",
     "bcryptjs": "^3.0.0",
-    "bullmq": ">=5.0.0",
     "class-transformer": ">=0.5.0",
     "class-validator": ">=0.14.0",
     "fastify-socket.io": "^4.0.0",
-    "ioredis": ">=5.0.0",
-    "kafkajs": ">=2.0.0",
     "kysely": ">=0.27.0",
     "libphonenumber-js": ">=1.10.0",
     "nodemailer": ">=6.9.0",
@@ -120,9 +125,6 @@
     "bcryptjs": {
       "optional": true
     },
-    "bullmq": {
-      "optional": true
-    },
     "class-transformer": {
       "optional": true
     },
@@ -130,12 +132,6 @@
       "optional": true
     },
     "fastify-socket.io": {
-      "optional": true
-    },
-    "ioredis": {
-      "optional": true
-    },
-    "kafkajs": {
       "optional": true
     },
     "kysely": {
@@ -178,14 +174,11 @@
     "@vitest/coverage-v8": "^4.1.12",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.0.3",
-    "bullmq": "^5.73.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.2",
     "eslint": "^9.36.0",
     "eslint-config-prettier": "^10.1.8",
     "fastify-socket.io": "^4.0.0",
-    "ioredis": "^5.10.1",
-    "kafkajs": "^2.2.4",
     "mysql2": "^3.24.6",
     "nodemailer": "^10.5.0",
     "pg": "^8.23.1",

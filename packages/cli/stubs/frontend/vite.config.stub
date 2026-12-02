@@ -1,0 +1,10 @@
+import { defineConfig } from 'vite';
+import { megh } from '@meghjs/core/vite';
+{PluginImport}
+export default defineConfig({
+  plugins: [
+    // Builds frontend/ into public/build for app.useVite() and @vite('frontend/...').
+    // Under `megh serve` it runs Vite's dev server with hot module replacement.
+    megh({ input: [{Inputs}] }),{Plugins}
+  ],
+});

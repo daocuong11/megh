@@ -1,5 +1,5 @@
-import type { JobsOptions } from "bullmq";
-import { MeghQueue, type Job } from "../queue/queue";
+import { MeghQueue } from "../queue/queue";
+import type { Job, JobOptions } from "../queue/types";
 import type { MailQueueConfig } from "./config";
 import type { MailMessage, MailTransportResult } from "./types";
 
@@ -10,7 +10,7 @@ export interface QueuedMailPayload {
 }
 
 /** Three attempts, 10s then 20s apart; sent jobs are removed (they hold addresses). */
-export const DEFAULT_MAIL_JOB_OPTIONS: JobsOptions = {
+export const DEFAULT_MAIL_JOB_OPTIONS: JobOptions = {
   attempts: 3,
   backoff: { type: "exponential", delay: 10_000 },
   removeOnComplete: true,
@@ -27,18 +27,18 @@ type Deliver = (
  * needed there.
  */
 export class MailQueue extends MeghQueue<QueuedMailPayload> {
-  private readonly jobOptions: JobsOptions;
+  private readonly jobOptions: JobOptions;
 
   constructor(
     config: MailQueueConfig,
     private readonly deliver: Deliver,
   ) {
-    super(
-      config.name ?? "mail",
-      config.adapter,
-      config.worker || undefined,
-      config.driver,
-    );
+    super(config.name ?? "mail", {
+      transport: config.transport,
+      sync: config.sync,
+      redis: config.redis,
+      worker: config.worker,
+    });
     this.jobOptions = { ...DEFAULT_MAIL_JOB_OPTIONS, ...config.jobOptions };
     if (config.worker !== false) this.startWorker();
   }

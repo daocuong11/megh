@@ -37,6 +37,23 @@ npx megh build
 npx megh migrate --compiled
 ```
 
+## Messaging tables
+
+```sh
+npx megh make:messaging
+npx megh migrate
+```
+
+`make:messaging` writes a migration, `<timestamp>_create_messaging_tables.ts`,
+that creates the tables Megh's [messaging](/advanced/messaging) uses:
+`megh_outbox` for the [outbox](/advanced/messaging#outbox), `megh_locks` for
+[scheduler locks](/advanced/scheduler#multiple-replicas), and `megh_dedupe`
+for the database dedupe store. It calls `createMessagingTables(schema)` and,
+on rollback, `dropMessagingTables(schema)`.
+
+It refuses to write a second one when the migrations folder already has it;
+`--force` writes another anyway.
+
 ## Seeders
 
 ```sh

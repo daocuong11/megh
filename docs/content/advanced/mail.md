@@ -307,8 +307,8 @@ Mistakes in a mailable, such as no recipients, no sender or no body, throw a
 
 Sending inside a request makes the client wait for the mail server. Queue the
 mail instead, and a worker sends it in the background. Queueing uses
-[Megh's queue](/advanced/queue), so it needs `bullmq` and Redis (or the
-`memory` driver):
+[Megh's queue](/advanced/queue), so it runs on the queue transport: `memory`
+by default, `redis` or `rabbitmq` in production:
 
 ```ts [src/app.ts]
 app.useMail({ queue: true });
@@ -337,14 +337,15 @@ queued. Two consequences:
 app.useMail({
   queue: {
     name: 'mail', // the default
-    adapter: { connection: { host: '127.0.0.1', port: 6379 } },
-    driver: 'bullmq', // or 'memory' / 'sync'; defaults to MEGH_QUEUE_DRIVER
+    transport: 'redis', // or 'memory' / 'rabbitmq'; defaults to MEGH_QUEUE_TRANSPORT
+    redis: { url: process.env.REDIS_URL },
     worker: { concurrency: 5 }, // or false: see below
     jobOptions: { attempts: 5 },
   },
 });
 ```
 
+`transport`, `redis` and `sync` work as for any [queue](/advanced/queue#transports).
 By default a job is tried 3 times, 10 then 20 seconds apart. Sent jobs are
 removed, since they hold email addresses. Failed jobs are kept, so you can
 inspect them.

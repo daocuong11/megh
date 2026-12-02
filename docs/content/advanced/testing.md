@@ -188,7 +188,7 @@ is thrown by the request. It does not call `run()`, so:
   404.
 - `onInit` and `onReady` hooks don't run. MeghORM's connection is still
   created, but the startup connection check is skipped.
-- Scheduled tasks don't start.
+- Scheduled tasks and `@Listener` classes don't start.
 - The OpenAPI document and Socket.IO are not set up.
 
 Call `from()` once per app, for example in `beforeAll`. Calling it again maps
@@ -197,26 +197,76 @@ the routes a second time, which fails.
 ## Teardown
 
 Call `app.close()` after the tests. It closes the Fastify instance, queue
-workers, the cache and the database connection (through the `onClose` hooks),
+workers, listeners, messaging, the cache and the database connection (through the `onClose` hooks),
 so the test process can exit:
 
 ```ts
 afterAll(() => app.close());
 ```
 
+## Events, messages and jobs
+
+`Messaging.fake()` records events, messages and queue jobs instead of sending
+them. Listeners and workers don't run, and no broker is needed. Assert on what
+the code did, then call `Messaging.restore()`:
+
+```ts
+import { Messaging } from '@meghjs/core';
+
+afterEach(() => Messaging.restore());
+
+it('places an order', async () => {
+  const messaging = Messaging.fake();
+
+  await orders.place(cart);
+
+  messaging.expectDispatched(OrderPlaced, (e) => e.payload.total === 42);
+  messaging.expectQueued(EmailQueue, 'receipt');
+  messaging.expectNotDispatched(OrderCancelled);
+});
+```
+
+| Assertion | Passes when |
+| --- | --- |
+| `expectDispatched(Event, check?)` | An `Event` was dispatched (and passed `check`) |
+| `expectDispatched(Event, n)` | An `Event` was dispatched exactly `n` times |
+| `expectNotDispatched(Event, check?)` | No `Event` (passing `check`) was dispatched |
+| `expectNothingDispatched()` | No event was dispatched |
+| `expectPublished(type, check?)` | A message of `type` was sent with `Messaging.publish()` |
+| `expectQueued(Queue, jobName?, check?)` | A job was added to `Queue` (a class or a queue name) |
+| `expectNothingQueued()` | No job was added to any queue |
+
+`Event` is the event class, or the wire type of a distributed event. A failed
+assertion throws a `MessagingAssertionError` that lists what was recorded, so
+it works with any test runner.
+
+`dispatched(Event, check?)`, `published(type, check?)` and
+`queued(Queue, jobName?, check?)` return the recorded items themselves.
+`all()` returns everything, and `clear()` forgets it.
+
+The fake records every dispatch, local events included. To run the listeners
+instead, don't fake: on the default `memory` transport, distributed events are
+delivered in-process. `@Listener` classes start in `app.run()`, which
+`MeghTest.from()` doesn't call, so start them with `await startListeners()`
+(and `await stopListeners()` after). `await Messaging.whenIdle()` waits until
+the events are handled.
+
 ## Queues in tests
 
-Code that dispatches jobs needs Redis by default. Switch to an in-memory
-[queue driver](/advanced/queue#running-without-redis) instead:
+Queues run on the `memory` transport by default, so tests need no Redis.
+Jobs run asynchronously in-process and honour `delay`. To run each job inside
+`add()` instead, ignoring `delay`, use `sync`:
 
-| Driver | Behaviour |
-|--------|-----------|
-| `memory` | Jobs run asynchronously in-process and honour `delay` |
-| `sync` | `dispatch()` runs the job before it resolves and ignores `delay` |
+```ts
+import { setQueueTransport } from '@meghjs/core';
 
-The driver is picked when a queue is created. If `src/app.ts` calls
+setQueueTransport('memory', { sync: true });
+```
+
+The transport is picked when a queue is created. If `src/app.ts` calls
 `useWorker([...])`, its queues are created as soon as the app is imported, so
-set the driver in the environment:
+call `setQueueTransport()` before importing it. If your `.env` sets
+`MEGH_QUEUE_TRANSPORT` or `MEGH_MESSAGING_TRANSPORT`, override it for tests:
 
 ```ts [vitest.e2e.config.mts]
 import swc from 'unplugin-swc';
@@ -226,13 +276,12 @@ export default defineConfig({
   plugins: [swc.vite()],
   test: {
     include: ['test/**/*.e2e-spec.ts'],
-    env: { MEGH_QUEUE_DRIVER: 'memory' },
+    env: { MEGH_QUEUE_TRANSPORT: 'memory', MEGH_MESSAGING_TRANSPORT: 'memory' },
   },
 });
 ```
 
-Otherwise call `setQueueDriver('memory')` before anything resolves the queue.
-With `memory`, wait for jobs to finish and reset between tests:
+Without `sync`, wait for jobs to finish and reset between tests:
 
 ```ts
 import { resetMemoryQueues, waitForMemoryQueues } from '@meghjs/core';

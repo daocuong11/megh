@@ -9,8 +9,10 @@
  * connection with `app.useMeghORM()` and never create it themselves.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+
 import type { Kysely, Transaction } from "kysely";
-import { Container, Token } from "./core";
+import { Container, Token, setMessagingStore } from "./core";
+import { ormMessagingStore } from "./messaging";
 import { kysely } from "./engine";
 import { usesAdapter } from "./casts";
 
@@ -21,6 +23,9 @@ const currentTransaction = new AsyncLocalStorage<Transaction<any>>();
 
 export function setConnection(db: Kysely<any>) {
   Container.set(ORM_CONNECTION, db);
+  // Messaging keeps its outbox, locks and dedupe through the ORM. (messaging.ts
+  // imports this module back; that's fine, the store is only read here.)
+  setMessagingStore(ormMessagingStore);
 }
 
 function rootConnection(): Kysely<any> {
@@ -49,6 +54,11 @@ export function transactionOn<T>(
   return db
     .transaction()
     .execute((trx) => currentTransaction.run(trx, () => fn(trx)));
+}
+
+/** The transaction this call chain runs in, if any. */
+export function activeTransaction(): Transaction<any> | undefined {
+  return currentTransaction.getStore();
 }
 
 /** The transaction this call chain runs in, else the root connection. */

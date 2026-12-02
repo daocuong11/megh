@@ -362,6 +362,30 @@ extends it:
 If `src/app.ts` doesn't call `app.useViews()` yet, the command says so. See
 [Views](/advanced/views).
 
+## Inertia page
+
+```sh
+npx megh make:page Users/Show      # or users.show
+# shorthand
+npx megh m:p Users/Show
+```
+
+Writes an [Inertia](/advanced/inertia) page component to
+`frontend/pages/Users/Show.vue`, which you render with
+`Results.Inertia('Users/Show', props)`. Each part of the name becomes
+PascalCase. The framework comes from the Inertia client in `package.json`:
+
+| Client in `package.json` | File |
+|--------------------------|------|
+| `@inertiajs/vue3` | `frontend/pages/Users/Show.vue` |
+| `@inertiajs/react` | `frontend/pages/Users/Show.tsx` |
+| `@inertiajs/svelte` | `frontend/pages/Users/Show.svelte` |
+
+| Option | Effect |
+|--------|--------|
+| `--framework <name>` | Use `vue`, `react` or `svelte` instead of the one found in `package.json` |
+| `-f, --force` | Overwrite an existing page |
+
 ## Events
 
 ```sh
@@ -407,8 +431,8 @@ npx megh make:worker Report --queue reports      # consumes "reports"
 
 `make:queue` writes `src/queues/order-export.queue.ts`: an `OrderExportQueue`
 that both adds jobs and handles them, with a payload type and one
-`@JobHandler('process')` method. `--queue` (`-q`) sets the queue name in Redis;
-it defaults to the kebab-case name.
+`@JobHandler('process')` method. `--queue` (`-q`) sets the queue name; it
+defaults to the kebab-case name.
 
 ```ts [src/queues/order-export.queue.ts]
 import { Job, JobHandler, MeghQueue, Queue } from '@meghjs/core';
@@ -433,10 +457,11 @@ export class OrderExportQueue extends MeghQueue<OrderExportPayload> {
 `make:worker` writes a `MeghWorkerBase` with `process()`, `onCompleted()` and
 `onFailed()`, for a queue another part of the system fills.
 
-Both print `app.useWorker([...])` if `src/app.ts` doesn't register the class,
-and `npm i bullmq ioredis` if the project doesn't depend on BullMQ. Redis
-defaults to `127.0.0.1:6379`; set `MEGH_QUEUE_DRIVER=memory` to run jobs
-without it. See [Queue](/advanced/queue).
+Both print `app.useWorker([...])` if `src/app.ts` doesn't register the class.
+If neither `.env` nor `.env.example` sets `MEGH_QUEUE_TRANSPORT` or
+`MEGH_MESSAGING_TRANSPORT`, they also remind you that jobs run in memory until
+you pick a transport: set `MEGH_QUEUE_TRANSPORT=redis` (or `rabbitmq`) and
+`MEGH_MESSAGING_URL` for production. See [Queue](/advanced/queue#transports).
 
 ## Scheduled tasks
 

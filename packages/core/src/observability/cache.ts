@@ -1,7 +1,8 @@
-import type { Redis } from "ioredis";
-
 import { CacheOptions } from "../core/interfaces";
-import { loadPackageFromClient } from "../common/utils/common-utils";
+import { LazyRedis } from "../messaging/redis-client";
+import { internalLogger } from "./internal-logger";
+
+const logger = internalLogger("cache");
 
 type Provider = "memory" | "redis";
 
@@ -12,8 +13,6 @@ type MemoryEntry = {
 };
 
 export type CacheManagerOptions = Partial<CacheOptions> & {
-  /** An existing ioredis client to use instead of creating one. */
-  redis?: Redis;
   /** How often the in-memory store sweeps expired entries, in ms. Default 60s. */
   sweepIntervalMs?: number;
 };
@@ -23,7 +22,7 @@ const DEFAULT_SWEEP_MS = 60_000;
 /**
  * Key/value cache with tag invalidation, backed by memory or Redis.
  *
- * `CacheManager.configure()` sets the defaults (provider, Redis client) that
+ * `CacheManager.configure()` sets the defaults (provider, Redis connection) that
  * new instances pick up; each instance owns its own in-memory store.
  *
  * TTLs are in seconds. A TTL of `0` or less stores the value without expiry.
@@ -32,13 +31,12 @@ const DEFAULT_SWEEP_MS = 60_000;
  */
 export class CacheManager {
   private static defaults: CacheManagerOptions = { provider: "memory" };
-  private static sharedRedis: Redis | null = null;
-  private static ownsSharedRedis = false;
+  private static sharedRedis: LazyRedis | null = null;
   /** Instances holding a sweep timer or a Redis client they created. */
   private static readonly instances = new Set<CacheManager>();
 
   private readonly provider: Provider;
-  private readonly redis: Redis | null;
+  private readonly redis: LazyRedis | null;
   private readonly sweepIntervalMs: number;
   private readonly store = new Map<string, MemoryEntry>();
   private readonly tagsMap = new Map<string, Set<string>>();
@@ -52,24 +50,17 @@ export class CacheManager {
       provider: options?.provider ?? "memory",
     };
 
-    if (CacheManager.defaults.provider === "redis") {
-      if (options?.redis) {
-        CacheManager.sharedRedis = options.redis;
-        CacheManager.ownsSharedRedis = false;
-      } else {
-        CacheManager.sharedRedis = createRedis(options?.redisOptions);
-        CacheManager.ownsSharedRedis = true;
-      }
-    } else {
-      CacheManager.sharedRedis = null;
-      CacheManager.ownsSharedRedis = false;
-    }
+    // A connection from an earlier configure() is replaced, not leaked.
+    void CacheManager.sharedRedis?.close();
+    CacheManager.sharedRedis =
+      CacheManager.defaults.provider === "redis"
+        ? createRedis(options?.redis)
+        : null;
   }
 
   /**
-   * Stop every instance's sweep timer, clear their stores, and quit the Redis
-   * client created by `configure()`. A client passed in via `{ redis }` is
-   * left open for its owner to close.
+   * Stop every instance's sweep timer, clear their stores, and close the
+   * Redis connection opened by `configure()`.
    */
   static async close(): Promise<void> {
     await Promise.all(
@@ -78,12 +69,10 @@ export class CacheManager {
     CacheManager.instances.clear();
 
     const redis = CacheManager.sharedRedis;
-    const owned = CacheManager.ownsSharedRedis;
     CacheManager.sharedRedis = null;
-    CacheManager.ownsSharedRedis = false;
     CacheManager.defaults = { provider: "memory" };
 
-    if (redis && owned) await quitRedis(redis);
+    await redis?.close();
   }
 
   constructor(options?: CacheManagerOptions) {
@@ -96,12 +85,10 @@ export class CacheManager {
 
     if (this.provider !== "redis") {
       this.redis = null;
-    } else if (opts.redis) {
-      this.redis = opts.redis;
     } else if (!options && CacheManager.sharedRedis) {
       this.redis = CacheManager.sharedRedis;
     } else {
-      this.redis = createRedis(opts.redisOptions);
+      this.redis = createRedis(opts.redis);
       this.ownsRedis = true;
       CacheManager.instances.add(this);
     }
@@ -109,7 +96,7 @@ export class CacheManager {
 
   async get<T>(key: string): Promise<T | null> {
     if (this.redis) {
-      const val = await this.redis.get(key);
+      const val = await (await this.redis.get()).get(key);
       return val == null ? null : (JSON.parse(val) as T);
     }
 
@@ -131,7 +118,7 @@ export class CacheManager {
     const ttlSeconds = Number.isFinite(ttl) && ttl > 0 ? Math.ceil(ttl) : 0;
 
     if (this.redis) {
-      await this.setRedis(this.redis, key, value, ttlSeconds, tags);
+      await this.setRedis(await this.redis.get(), key, value, ttlSeconds, tags);
       return;
     }
 
@@ -154,7 +141,7 @@ export class CacheManager {
 
   async delete(key: string): Promise<void> {
     if (this.redis) {
-      await this.redis.del(key);
+      await (await this.redis.get()).del(key);
       return;
     }
     this.removeKey(key);
@@ -164,14 +151,15 @@ export class CacheManager {
     const list = Array.isArray(tags) ? tags : [tags];
 
     if (this.redis) {
-      const pipeline = this.redis.pipeline();
+      const client = await this.redis.get();
+      const multi = client.multi();
       for (const tag of list) {
         const tagKey = `tag:${tag}`;
-        const keys = await this.redis.smembers(tagKey);
-        if (keys.length) pipeline.del(keys);
-        pipeline.del(tagKey);
+        const keys: string[] = await client.sMembers(tagKey);
+        if (keys.length) multi.del(keys);
+        multi.del(tagKey);
       }
-      await pipeline.exec();
+      await multi.exec();
       return;
     }
 
@@ -208,41 +196,42 @@ export class CacheManager {
     CacheManager.instances.delete(this);
     if (this.redis && this.ownsRedis) {
       this.ownsRedis = false;
-      await quitRedis(this.redis);
+      await this.redis.close();
     }
   }
 
   // ── Internals ─────────────────────────────────────────────────────────────
 
   private async setRedis(
-    redis: Redis,
+    redis: any,
     key: string,
     value: unknown,
     ttlSeconds: number,
     tags: string[],
   ) {
-    const pipeline = redis.pipeline();
+    const multi = redis.multi();
     if (ttlSeconds > 0)
-      pipeline.set(key, JSON.stringify(value), "EX", ttlSeconds);
-    else pipeline.set(key, JSON.stringify(value));
+      multi.set(key, JSON.stringify(value), { EX: ttlSeconds });
+    else multi.set(key, JSON.stringify(value));
 
     const tagKeys = tags.map((t) => `tag:${t}`);
     for (const tagKey of tagKeys) {
-      pipeline.exists(tagKey);
-      pipeline.sadd(tagKey, key);
-      pipeline.ttl(tagKey);
+      multi.exists(tagKey);
+      multi.sAdd(tagKey, key);
+      multi.ttl(tagKey);
     }
-    const results = (await pipeline.exec()) ?? [];
+    // node-redis returns each reply as is (ioredis wrapped them as [err, value]).
+    const results: unknown[] = (await multi.exec()) ?? [];
 
     // A tag set lives at least as long as its longest-lived member, so it
     // never outlives its keys forever: extend its TTL, never shorten it. A
     // member with no expiry makes the tag set persistent.
-    const expire = redis.pipeline();
+    const expire = redis.multi();
     let pending = 0;
     tagKeys.forEach((tagKey, i) => {
       const base = 1 + i * 3;
-      const existed = Number(results[base]?.[1]) > 0;
-      const currentTtl = Number(results[base + 2]?.[1]);
+      const existed = Number(results[base]) > 0;
+      const currentTtl = Number(results[base + 2]);
 
       if (ttlSeconds <= 0) {
         if (currentTtl !== -1) {
@@ -293,17 +282,8 @@ export class CacheManager {
   }
 }
 
-async function quitRedis(redis: Redis) {
-  try {
-    await redis.quit();
-  } catch {
-    redis.disconnect();
-  }
-}
-
-function createRedis(options?: CacheOptions["redisOptions"]): Redis {
-  // Loaded lazily so the package imports cleanly without ioredis installed.
-  const mod = loadPackageFromClient<any>("ioredis");
-  const IORedis = mod.default ?? mod;
-  return new IORedis(options ?? {});
+function createRedis(options?: CacheOptions["redis"]): LazyRedis {
+  return new LazyRedis(options ?? {}, (err) =>
+    logger.error({ err }, "Cache Redis connection error"),
+  );
 }

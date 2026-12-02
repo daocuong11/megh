@@ -65,6 +65,37 @@ export function findTsc(root: string): string | null {
   }
 }
 
+/** Vite config file names, in the order Vite looks for them. */
+export const VITE_CONFIGS = [
+  "vite.config.js",
+  "vite.config.mjs",
+  "vite.config.ts",
+  "vite.config.cjs",
+  "vite.config.mts",
+  "vite.config.cts",
+];
+
+/** The project's Vite config file, if it has one. */
+export function findViteConfig(root: string): string | null {
+  for (const name of VITE_CONFIGS) {
+    const file = path.join(root, name);
+    if (fs.existsSync(file)) return file;
+  }
+  return null;
+}
+
+/** Vite's CLI script in the nearest node_modules, if installed. */
+export function findVite(root: string): string | null {
+  let dir = path.resolve(root);
+  for (;;) {
+    const candidate = path.join(dir, "node_modules", "vite", "bin", "vite.js");
+    if (fs.existsSync(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
 /** Run a node script to completion with inherited stdio, resolving to its exit code. */
 export function runNode(script: string, args: string[], cwd: string, env = process.env): Promise<number> {
   return new Promise((resolve, reject) => {

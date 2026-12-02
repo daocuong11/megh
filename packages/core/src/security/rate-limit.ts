@@ -10,6 +10,8 @@ import type { IRequest } from "../core/types";
 import { TooManyRequestsException } from "../errors/http-exceptions";
 import { SKIP_GLOBAL_MIDDLEWARE } from "../observability/health";
 import { internalLogger } from "../observability/internal-logger";
+import { LazyRedis } from "../messaging/redis-client";
+import type { RedisConnectionOptions } from "../messaging/types";
 
 /** The count for one key in the current window. */
 export interface RateLimitHit {
@@ -68,8 +70,11 @@ export interface RateLimitOptions extends RouteRateLimitOptions {
   skip?: (request: IRequest) => boolean | Promise<boolean>;
   /** Where counts live. Defaults to memory. */
   store?: RateLimitStore;
-  /** Shortcut for `store: new RedisRateLimitStore(redis)`, with an ioredis client. */
-  redis?: RedisEvalClient;
+  /**
+   * Keep counts in Redis, shared by every replica: shortcut for
+   * `store: new RedisRateLimitStore(redis)`. Megh opens and closes the connection.
+   */
+  redis?: RedisConnectionOptions;
   /** Send `RateLimit-*` headers on every limited response. Defaults to `true`. */
   headers?: boolean;
   /** The 429 message. Defaults to "Too many requests, please try again later." */
@@ -255,16 +260,6 @@ export class MemoryRateLimitStore implements RateLimitStore {
   }
 }
 
-/** The part of an ioredis client the Redis store uses. */
-export interface RedisEvalClient {
-  eval(
-    script: string,
-    numKeys: number,
-    ...args: (string | number)[]
-  ): Promise<unknown>;
-  del(...keys: string[]): Promise<unknown>;
-}
-
 // Count the hit and start the window on the first one, in one round trip.
 const HIT_SCRIPT = `
 local count = redis.call('INCR', KEYS[1])
@@ -277,36 +272,48 @@ return { count, ttl }
 `;
 
 /**
- * Fixed-window counts in Redis, shared by every replica. Pass an ioredis
- * client; Megh does not close it.
+ * Fixed-window counts in Redis, shared by every replica. Megh opens the
+ * connection on the first request and closes it with `close()` (the app does
+ * this on shutdown for a store it created).
  */
 export class RedisRateLimitStore implements RateLimitStore {
   private readonly prefix: string;
+  private readonly redis: LazyRedis;
 
   constructor(
-    private readonly redis: RedisEvalClient,
+    connection: RedisConnectionOptions = {},
     options: { prefix?: string } = {},
   ) {
-    if (!redis || typeof redis.eval !== "function") {
+    if (connection === null || typeof connection !== "object") {
       throw new TypeError(
-        "[Megh] RedisRateLimitStore needs an ioredis client, e.g. new RedisRateLimitStore(new Redis()).",
+        "[Megh] RedisRateLimitStore takes connection options, e.g. new RedisRateLimitStore({ url: \"redis://localhost:6379\" }).",
       );
     }
+    this.redis = new LazyRedis(connection, (err) =>
+      internalLogger("rate-limit").error(
+        { err },
+        "Rate limit Redis connection error",
+      ),
+    );
     this.prefix = options.prefix ?? "megh:rate-limit:";
   }
 
   async hit(key: string, windowMs: number): Promise<RateLimitHit> {
-    const [count, ttl] = (await this.redis.eval(
-      HIT_SCRIPT,
-      1,
-      this.prefix + key,
-      windowMs,
-    )) as [number, number];
+    const client = await this.redis.get();
+    const [count, ttl] = (await client.eval(HIT_SCRIPT, {
+      keys: [this.prefix + key],
+      arguments: [String(windowMs)],
+    })) as [number, number];
     return { count: Number(count), resetAt: Date.now() + Number(ttl) };
   }
 
   async reset(key: string) {
-    await this.redis.del(this.prefix + key);
+    const client = await this.redis.get();
+    await client.del(this.prefix + key);
+  }
+
+  close(): Promise<void> {
+    return this.redis.close();
   }
 }
 

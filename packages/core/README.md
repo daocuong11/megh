@@ -69,7 +69,7 @@ Megh is a TypeScript-first web framework built on top of [Fastify](https://fasti
 - 🗄️ **Database** — TypeORM and Knex integrations with one pagination shape
 - ⚙️ **Config** — typed, environment-aware config classes
 - 📣 **Events** — typed events with queued delivery and Socket.IO broadcast
-- 📬 **Queues & workers** — background jobs on [BullMQ](https://docs.bullmq.io), with in-memory drivers for tests
+- 📬 **Messaging, queues & workers** — events and background jobs on memory, Redis or RabbitMQ, built in: retries, dead letters, an outbox, and fakes for tests
 - ✉️ **Mail** — mailable classes over SMTP, SendGrid, Mailgun, Postmark or Resend, sent now or queued, with a test fake
 - ⏰ **Task scheduling** — cron, interval and timeout jobs
 - 🗃️ **Caching** — in-memory or Redis, with TTL and tag-based invalidation
@@ -130,9 +130,7 @@ feature needs one:
 | MeghORM (`useMeghORM`)                                           | a driver (`pg`, `mysql2`, `better-sqlite3`, or `tedious tarn`)                       |
 | TypeORM                                                          | `npm i typeorm` + a driver (`pg`, `mysql2`, `sqlite3`, `better-sqlite3`, `mssql`)    |
 | Knex                                                             | `npm i knex` + a driver                                                              |
-| Queues & workers                                                 | `npm i bullmq ioredis` (not needed with the `memory`/`sync` drivers)                 |
 | Mail over SMTP                                                   | `npm i nodemailer` (the SendGrid, Mailgun, Postmark and Resend mailers need nothing) |
-| Redis cache                                                      | `npm i ioredis`                                                                      |
 | WebSocket                                                        | `npm i socket.io fastify-socket.io`                                                  |
 | Image transforms in `FileStorage`                                | `npm i sharp`                                                                        |
 | String-format validators (`@IsUrl`, `@IsAlpha`, `@IsISO8601`, …) | `npm i validator`                                                                    |
@@ -805,18 +803,22 @@ await dispatcher.dispatch(new UserCreated({ userId: 1 }), {
 - `once` listeners fire exactly once, even under concurrent dispatch.
 - Queued jobs that keep failing are kept in
   `EventQueue.getInstance().getFailedJobs()`.
-- Kafka and RabbitMQ broadcast are not implemented in 0.3, and using them
-  throws.
+- Mark an event `@DistributedEvent()` to publish it to every replica and
+  service over Redis or RabbitMQ, and handle it in `@Listener` classes. See
+  [Messaging](https://meghjs.github.io/advanced/messaging).
 
 ---
 
 ### Queues & Workers
 
-Background jobs run on [BullMQ](https://docs.bullmq.io). Install it alongside a
-Redis client:
+Background jobs run on the transport you choose: `memory` (the default, in
+process), `redis` (BullMQ on node-redis) or `rabbitmq`. Everything is built
+into `@meghjs/core`; there is nothing else to install. Pick the transport in
+`.env`:
 
 ```bash
-npm i bullmq ioredis
+MEGH_QUEUE_TRANSPORT=redis
+MEGH_MESSAGING_URL=redis://127.0.0.1:6379
 ```
 
 A queue both produces and consumes jobs. Name each job with `@JobHandler`. In
@@ -830,7 +832,8 @@ type EmailPayload = { userId: number; email: string };
 
 @Queue({
   name: "email",
-  adapter: { connection: { host: "127.0.0.1", port: 6379 } },
+  transport: "redis",
+  redis: { url: process.env.REDIS_URL },
   worker: { concurrency: 5 },
 })
 export class EmailQueue extends MeghQueue<EmailPayload> {
@@ -911,18 +914,19 @@ Decorating a worker class no longer starts it:
 app.useWorker([EmailQueue, EmailWorker]);
 ```
 
-**In-memory drivers.** Run queues without Redis in tests and local development.
-`memory` runs jobs asynchronously and honours `delay`. `sync` runs each job
-before `add()` resolves:
+**In memory, for tests.** The `memory` transport runs jobs in process and
+honours `delay`; with `sync: true` each job runs before `add()` resolves. In
+production a queue refuses to fall back to memory unless you pass
+`transport: "memory"` yourself:
 
 ```typescript
 import {
-  setQueueDriver,
+  setQueueTransport,
   waitForMemoryQueues,
   resetMemoryQueues,
 } from "@meghjs/core";
 
-setQueueDriver("memory"); // or MEGH_QUEUE_DRIVER=memory, or @Queue({ driver: 'memory' })
+setQueueTransport("memory", { sync: true }); // or MEGH_QUEUE_TRANSPORT=memory
 
 await usersService.register(user);
 await waitForMemoryQueues(); // wait until all jobs finish
@@ -1017,10 +1021,10 @@ In-memory by default; pass `provider: 'redis'` to use Redis instead.
 ```typescript
 app.useCache({ provider: "memory" });
 
-// Redis (requires: npm i ioredis)
+// Redis: Megh opens and closes the connection
 app.useCache({
   provider: "redis",
-  redisOptions: { host: "127.0.0.1", port: 6379 },
+  redis: { url: "redis://127.0.0.1:6379" },
 });
 ```
 

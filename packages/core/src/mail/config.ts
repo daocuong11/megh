@@ -1,7 +1,6 @@
 import path from "path";
-import type { JobsOptions, QueueOptions } from "bullmq";
 import { Environment } from "../config/environment-variables";
-import type { QueueDriver } from "../queue/memory-driver";
+import type { JobOptions, QueueTransportOptions } from "../queue/types";
 import { MailError } from "./errors";
 import type { MailAddressLike, MailTransport } from "./types";
 
@@ -144,17 +143,13 @@ export const DEFAULT_ATTACHMENT_ACCESS: AttachmentAccess = {
   allowUrlAccess: false,
 };
 
-/** Where queued mail goes, and how it is retried. */
-export interface MailQueueConfig {
-  /** Queue name, as it appears in Redis. Defaults to `mail`. */
+/**
+ * Where queued mail goes, and how it is retried. `transport`, `sync` and
+ * `redis` work as for any `MeghQueue`.
+ */
+export interface MailQueueConfig extends QueueTransportOptions {
+  /** Queue name. Defaults to `mail`. */
   name?: string;
-  /** BullMQ queue options, including the Redis `connection`. */
-  adapter?: QueueOptions;
-  /**
-   * Backend. Defaults to `setQueueDriver()`, then `MEGH_QUEUE_DRIVER`, then
-   * `bullmq`. Use `memory` or `sync` in tests.
-   */
-  driver?: QueueDriver;
   /**
    * Options for the worker that sends queued mail, or `false` in a process
    * that only queues mail while another process sends it.
@@ -164,7 +159,7 @@ export interface MailQueueConfig {
    * Options for each job. Defaults to 3 attempts with exponential backoff
    * from 10 seconds, and removing jobs once sent.
    */
-  jobOptions?: JobsOptions;
+  jobOptions?: JobOptions;
 }
 
 /** A {@link MailConfig} with every gap filled from the environment. */

@@ -4,29 +4,23 @@
  * @email xtrinsic96@gmail.com
  * @url https://github.com/xtareq
  */
-import type {
-  Queue as BullQueue,
-  Worker as BullWorker,
-  Job,
-  JobsOptions,
-  QueueOptions,
-  WorkerOptions,
-  ConnectionOptions,
-} from "bullmq";
 import { Injectable } from "../di";
-import { loadPackageFromClient } from "../common/utils/common-utils";
 import { internalLogger } from "../observability/internal-logger";
-import {
-  MemoryQueue,
-  MemoryWorker,
-  QueueDriver,
-  resolveQueueDriver,
-} from "./memory-driver";
+import type { TransportName } from "../messaging/types";
+import { createQueueBackend } from "./backends";
+import { Messaging } from "../messaging/bus";
+import type {
+  Job,
+  JobOptions,
+  JobState,
+  QueueBackend,
+  QueueTransportOptions,
+} from "./types";
 
 const logger = internalLogger("queue");
 const QUEUE_CONFIG = Symbol.for("megh:queue:config");
 
-export type { Job, JobsOptions };
+export type { Job, JobOptions, JobState };
 
 /**
  * Metadata key for `@JobHandler`. Stored on the prototype that declares the
@@ -87,46 +81,39 @@ function collectJobMeta(instance: object): JobMeta[] {
   return [...seen.values()];
 }
 
-export interface QueueConfig {
-  /** Queue name, as it appears in Redis. */
+export interface QueueConfig extends QueueTransportOptions {
+  /** Queue name. */
   name: string;
-  /** BullMQ queue options, including the Redis `connection`. */
-  adapter?: QueueOptions;
   /**
    * Options for the worker that processes this queue, or `false` for a
    * producer-only queue that never starts a worker (the jobs are consumed
    * elsewhere, e.g. by an `@MeghWorker` in another process).
    */
-  worker?: false | Omit<WorkerOptions, "connection">;
+  worker?: false | { concurrency?: number };
   /** Fallback processor used when the class defines no `handler`/`@JobHandler`. */
   handler?: (job: Job) => Promise<any>;
-  /**
-   * Backend. Defaults to `setQueueDriver()`, then `MEGH_QUEUE_DRIVER`, then
-   * `"bullmq"`. Use `"memory"` or `"sync"` in tests to run jobs without Redis.
-   */
-  driver?: QueueDriver;
+  /** Options applied to every job added to this queue. */
+  defaultJobOptions?: JobOptions;
 }
 
 // ─── Base Class ──────────────────────────────────────────────────────────────
 
 /**
- * Base class for a BullMQ-backed queue.
+ * Base class for a queue.
  *
  * A subclass both *produces* jobs (`add`, `dispatch`) and *consumes* them, via
  * either a single `handler` method or several `@JobHandler("name")` methods.
  * The worker starts lazily on `startWorker()`, which `@Queue` calls for you.
  *
- * bullmq is an optional peer dependency: it is required only when a queue is
- * actually constructed, so importing `@meghjs/core` never pulls it in.
+ * The transport decides where jobs live: `memory` (in-process), `redis`
+ * (BullMQ on node-redis) or `rabbitmq` (the messaging bus). Handlers are the
+ * same on all three.
  */
 export abstract class MeghQueue<T = any> {
-  protected queue: BullQueue<T, any, string>;
-  protected worker?: BullWorker<T, any, string>;
-
   private readonly _name: string;
-  private readonly _connection?: ConnectionOptions;
-  private readonly _workerOptions: Omit<WorkerOptions, "connection">;
-  private readonly _driver: QueueDriver;
+  private readonly _backend: QueueBackend<T>;
+  private readonly _concurrency?: number;
+  private readonly _defaultJobOptions: JobOptions;
   private _fallbackHandler?: (job: Job<T>) => Promise<any>;
 
   /**
@@ -134,12 +121,7 @@ export abstract class MeghQueue<T = any> {
    * come from the decorator config, so a subclass constructor can take its own
    * injected dependencies and call `super()` with no arguments.
    */
-  constructor(
-    name?: string,
-    adapter?: QueueOptions,
-    workerOptions?: Omit<WorkerOptions, "connection">,
-    driver?: QueueDriver,
-  ) {
+  constructor(name?: string, options?: Omit<QueueConfig, "name">) {
     const config: QueueConfig | undefined = (this.constructor as any)[
       QUEUE_CONFIG
     ];
@@ -149,26 +131,16 @@ export abstract class MeghQueue<T = any> {
         "[MeghQueue] A queue name is required. Pass one to super(), or decorate the class with @Queue({ name }).",
       );
     }
-    const resolvedAdapter = adapter ?? config?.adapter;
+    const merged: Omit<QueueConfig, "name"> = { ...config, ...options };
 
     this._name = resolvedName;
-    this._connection = resolvedAdapter?.connection;
-    this._workerOptions = workerOptions ?? (config?.worker || undefined) ?? {};
-    this._driver = resolveQueueDriver(driver ?? config?.driver);
-
-    if (this._driver === "bullmq") {
-      const { Queue: BullMQQueue } =
-        loadPackageFromClient<typeof import("bullmq")>("bullmq");
-      this.queue = new BullMQQueue<T, any, string>(
-        resolvedName,
-        resolvedAdapter as QueueOptions,
-      );
-    } else {
-      this.queue = new MemoryQueue<T>(
-        resolvedName,
-        this._driver,
-      ) as unknown as BullQueue<T, any, string>;
-    }
+    this._concurrency = merged.worker ? merged.worker.concurrency : undefined;
+    this._defaultJobOptions = merged.defaultJobOptions ?? {};
+    this._backend = createQueueBackend<T>(
+      resolvedName,
+      merged,
+      merged.transport !== undefined,
+    );
   }
 
   /** The queue name. */
@@ -176,9 +148,9 @@ export abstract class MeghQueue<T = any> {
     return this._name;
   }
 
-  /** The backend this queue uses. */
-  get driver(): QueueDriver {
-    return this._driver;
+  /** The transport this queue runs on. */
+  get transport(): TransportName {
+    return this._backend.transport;
   }
 
   /** Subclasses may override this to process every job on the queue. */
@@ -199,7 +171,7 @@ export abstract class MeghQueue<T = any> {
    * more than once is a no-op.
    */
   startWorker(): this {
-    if (this.worker) return this;
+    if (this._backend.hasWorker()) return this;
 
     const jobs = collectJobMeta(this);
     const named = new Map<string, (job: Job<T>) => Promise<any>>();
@@ -219,8 +191,8 @@ export abstract class MeghQueue<T = any> {
         ? this.handler.bind(this)
         : undefined) ?? this._fallbackHandler;
 
-    // Nothing to process — stay a producer-only queue rather than spawning an
-    // idle worker that would hold a Redis connection open.
+    // Nothing to process: stay a producer-only queue rather than holding an
+    // idle connection open.
     if (named.size === 0 && !fallback) return this;
 
     const processor = async (job: Job<T>) => {
@@ -233,60 +205,83 @@ export abstract class MeghQueue<T = any> {
       return handler(job);
     };
 
-    if (this._driver === "bullmq") {
-      const { Worker } =
-        loadPackageFromClient<typeof import("bullmq")>("bullmq");
-      this.worker = new Worker<T, any, string>(this._name, processor, {
-        ...this._workerOptions,
-        connection: this._connection,
-      } as WorkerOptions);
-      attachWorkerLogging(this.worker, this._name);
-    } else {
-      // The memory driver keeps and logs failed jobs itself.
-      this.worker = new MemoryWorker(this._name, processor as any, {
-        concurrency: this._workerOptions.concurrency,
-      }) as unknown as BullWorker<T, any, string>;
+    this._backend.startWorker(processor, this._concurrency);
+    if (this._backend.transport !== "memory") {
+      // The memory backend keeps and logs failed jobs itself.
+      attachWorkerLogging(this._backend, this._name);
     }
-
     return this;
   }
 
   // ── Producing jobs ───────────────────────────────────────────────────────
 
-  /** Add a job to the queue. */
-  add(data: T, options?: JobsOptions): Promise<Job<T>>;
-  /** Add a named job, routed to the matching `@JobHandler`. */
-  add(name: string, data: T, options?: JobsOptions): Promise<Job<T>>;
-  add(arg1: any, arg2?: any, arg3?: any): Promise<Job<T>> {
-    // BullMQ resolves its data/name types through conditional helpers that do
-    // not simplify against an unresolved generic, so the call is cast here.
-    const q = this.queue as any;
-    if (typeof arg1 === "string") {
-      return q.add(arg1, arg2, arg3);
+  private withDefaults(extra?: JobOptions): JobOptions {
+    return { ...this._defaultJobOptions, ...extra };
+  }
+
+  /** Every add goes through here, so Messaging.fake() sees each job. */
+  private _enqueue(
+    name: string,
+    data: T,
+    options: JobOptions,
+  ): Promise<Job<T>> {
+    const fake = Messaging.fakeRecorder;
+    if (fake) {
+      fake.record({
+        kind: "job",
+        queue: this._name,
+        instance: this,
+        name,
+        data,
+        options: options as Record<string, unknown>,
+      });
+      return Promise.resolve({
+        id: options.jobId,
+        name,
+        data,
+        queueName: this._name,
+        attemptsMade: 0,
+        timestamp: Date.now(),
+        opts: options,
+        updateProgress: async () => undefined,
+        log: async () => undefined,
+      });
     }
-    return q.add(this._name, arg1, arg2);
+    return this._backend.add(name, data, options);
+  }
+
+  /** Add a job to the queue. */
+  add(data: T, options?: JobOptions): Promise<Job<T>>;
+  /** Add a named job, routed to the matching `@JobHandler`. */
+  add(name: string, data: T, options?: JobOptions): Promise<Job<T>>;
+  add(arg1: any, arg2?: any, arg3?: any): Promise<Job<T>> {
+    if (typeof arg1 === "string" && arguments.length >= 2) {
+      return this._enqueue(arg1, arg2, this.withDefaults(arg3));
+    }
+    return this._enqueue(this._name, arg1, this.withDefaults(arg2));
   }
 
   /** Add a job to run after `delayMs` milliseconds. */
-  delay(data: T, delayMs: number, options?: JobsOptions): Promise<Job<T>>;
+  delay(data: T, delayMs: number, options?: JobOptions): Promise<Job<T>>;
   delay(
     name: string,
     data: T,
     delayMs: number,
-    options?: JobsOptions,
+    options?: JobOptions,
   ): Promise<Job<T>>;
   delay(arg1: any, arg2: any, arg3?: any, arg4?: any): Promise<Job<T>> {
-    const q = this.queue as any;
-    if (typeof arg1 === "string") {
-      return q.add(arg1, arg2, {
-        ...(arg4 as JobsOptions),
-        delay: arg3 as number,
-      });
+    if (typeof arg1 === "string" && typeof arg3 === "number") {
+      return this._enqueue(
+        arg1,
+        arg2,
+        this.withDefaults({ ...arg4, delay: arg3 }),
+      );
     }
-    return q.add(this._name, arg1, {
-      ...(arg3 as JobsOptions),
-      delay: arg2 as number,
-    });
+    return this._enqueue(
+      this._name,
+      arg1,
+      this.withDefaults({ ...arg3, delay: arg2 as number }),
+    );
   }
 
   /**
@@ -301,52 +296,48 @@ export abstract class MeghQueue<T = any> {
     name: string,
     data: T,
     delayMs?: number,
-    options?: JobsOptions,
+    options?: JobOptions,
   ): Promise<Job<T>> {
-    const q = this.queue as any;
-    return delayMs && delayMs > 0
-      ? q.add(name, data, { ...options, delay: delayMs })
-      : q.add(name, data, options);
+    return this._enqueue(
+      name,
+      data,
+      this.withDefaults(
+        delayMs && delayMs > 0 ? { ...options, delay: delayMs } : options,
+      ),
+    );
   }
 
   // ── Introspection and lifecycle ──────────────────────────────────────────
 
-  /** The underlying BullMQ queue. */
-  getQueue(): BullQueue<T, any, string> {
-    return this.queue;
+  /** Whether the worker has started. */
+  hasWorker(): boolean {
+    return this._backend.hasWorker();
   }
 
-  /** The worker, once `startWorker()` has run. */
-  getWorker(): BullWorker<T, any, string> | undefined {
-    return this.worker;
+  /**
+   * The engine's own queue object (BullMQ `Queue`, the in-memory queue, or
+   * the AMQP connection), for features Megh does not wrap. Not covered by
+   * Megh's compatibility promise.
+   */
+  raw(): unknown {
+    return this._backend.raw();
   }
 
-  /** Subscribe to worker events (`completed`, `failed`, `error`, …). */
+  /** Subscribe to worker events (`completed`, `failed`, `error`, `active`). */
   on(event: string, listener: (...args: any[]) => void): this {
-    if (!this.worker) {
-      throw new Error(
-        `[MeghQueue] Cannot listen for "${event}" before the worker has started. Call startWorker() first.`,
-      );
-    }
-    this.worker.on(event as any, listener as any);
+    this._backend.on(event, listener);
     return this;
   }
 
-  async getJob(jobId: string): Promise<Job<T> | undefined> {
-    return this.queue.getJob(jobId);
+  getJob(jobId: string): Promise<Job<T> | undefined> {
+    return this._backend.getJob(jobId);
   }
 
-  async getJobs(
-    types: Array<
-      "completed" | "waiting" | "active" | "delayed" | "failed" | "paused"
-    >,
-    start?: number,
-    end?: number,
-  ): Promise<Job<T>[]> {
-    return this.queue.getJobs(types, start, end);
+  getJobs(types: JobState[], start?: number, end?: number): Promise<Job<T>[]> {
+    return this._backend.getJobs(types, start, end);
   }
 
-  async clean(
+  clean(
     grace: number,
     limit = 1000,
     status:
@@ -357,21 +348,20 @@ export abstract class MeghQueue<T = any> {
       | "failed"
       | "paused" = "completed",
   ): Promise<string[]> {
-    return this.queue.clean(grace, limit, status as any);
+    return this._backend.clean(grace, limit, status);
   }
 
-  async pause(): Promise<void> {
-    await this.queue.pause();
+  pause(): Promise<void> {
+    return this._backend.pause();
   }
 
-  async resume(): Promise<void> {
-    await this.queue.resume();
+  resume(): Promise<void> {
+    return this._backend.resume();
   }
 
-  /** Close the worker and the queue, releasing their Redis connections. */
-  async close(): Promise<void> {
-    await this.worker?.close();
-    await this.queue.close();
+  /** Stop the worker and release the queue's connections. */
+  close(): Promise<void> {
+    return this._backend.close();
   }
 }
 
@@ -411,7 +401,7 @@ export function attachWorkerLogging(
  * `super()` with no arguments.
  *
  * ```ts
- * @Queue({ name: "email", adapter: { connection: { host: "localhost" } } })
+ * @Queue({ name: "email", transport: "redis", redis: { url: process.env.REDIS_URL } })
  * class EmailQueue extends MeghQueue<EmailPayload> {
  *   constructor(private readonly mailer: Mailer) { super(); }
  *
