@@ -1,5 +1,6 @@
-import { defineConfig, type DefaultTheme } from 'vitepress';
+import { defineConfigWithTheme, type DefaultTheme } from 'vitepress';
 import { writeLlmsFiles } from './llms';
+import { BASE, CHANNEL, LATEST_URL, NEXT_URL } from './channel';
 
 const description = 'A TypeScript-first web framework built on Fastify.';
 
@@ -123,7 +124,10 @@ const sidebar: DefaultTheme.SidebarItem[] = [
   },
 ];
 
-export default defineConfig({
+/** The default theme, plus what theme/NextBanner.vue reads. */
+type ThemeConfig = DefaultTheme.Config & { channel: typeof CHANNEL; latestUrl: string };
+
+export default defineConfigWithTheme<ThemeConfig>({
   // llms.txt, llms-full.txt and a .md copy of each page, for coding agents.
   buildEnd(site) {
     writeLlmsFiles({
@@ -136,13 +140,23 @@ export default defineConfig({
     });
   },
   srcDir: 'content',
+  // `/` for the latest release, `/next/` for the coming one (see channel.ts).
+  base: BASE,
   title: 'Megh',
   description,
   cleanUrls: true,
   lastUpdated: true,
-  head: [['link', { rel: 'icon', href: '/favicon.ico' }]],
+  head: [
+    ['link', { rel: 'icon', href: '/favicon.ico' }],
+    // Room above the navbar for the prerelease banner (theme/NextBanner.vue).
+    ...(CHANNEL === 'next'
+      ? ([['style', {}, ':root { --vp-layout-top-height: 40px; }']] as [string, Record<string, string>, string][])
+      : []),
+  ],
 
   themeConfig: {
+    channel: CHANNEL,
+    latestUrl: LATEST_URL,
     logo: '/megh-logo.svg',
     siteTitle: false,
 
@@ -159,6 +173,9 @@ export default defineConfig({
       {
         text: 'v0.7.3',
         items: [
+          CHANNEL === 'next'
+            ? { text: 'Docs for the latest release', link: LATEST_URL }
+            : { text: 'Docs for the next release (@next)', link: NEXT_URL },
           { text: 'Upcoming changes', link: '/getting-started/upgrading-next' },
           { text: 'Upgrading to 0.7', link: '/getting-started/upgrading-0.7' },
           { text: 'Upgrading to 0.6', link: '/getting-started/upgrading-0.6' },
@@ -180,7 +197,7 @@ export default defineConfig({
     search: { provider: 'local' },
 
     editLink: {
-      pattern: 'https://github.com/meghjs/meghjs.github.io/edit/main/content/:path',
+      pattern: `https://github.com/meghjs/meghjs.github.io/edit/${CHANNEL === 'next' ? 'next' : 'main'}/content/:path`,
     },
 
     footer: {
