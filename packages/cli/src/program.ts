@@ -6,6 +6,7 @@ import { createApplication, DATABASES, FEATURES, PACKAGE_MANAGERS } from "./comm
 import { routeList } from "./commands/route-list";
 import { serve } from "./commands/serve";
 import { start } from "./commands/start";
+import { selfUpdate } from "./commands/self-update";
 import { CliError } from "./errors";
 import { dbSeed, migrate, migrateRefresh, migrateReset, migrateRollback, migrateStatus } from "./commands/migrate";
 import { messagingFailedAct, messagingFailedList } from "./commands/messaging";
@@ -204,8 +205,41 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     });
 
   sub("doctor", "Check Node.js, @meghjs/core, reflect-metadata and decorator settings")
-    .action(() => {
-      exitCode = doctor(cwd());
+    .action(async () => {
+      exitCode = await doctor(cwd());
+    });
+
+  sub("upgrade", "Move the project to a new Megh version: bump the packages, run the codemods, list manual steps")
+    .argument("[version]", "Version to upgrade to (default: the latest release)")
+    .option("--tag <tag>", "npm dist-tag to upgrade to: latest or next")
+    .option("--dry-run", "Show the changes and the install commands without keeping or running them")
+    .option("-f, --force", "Run even with uncommitted changes (or outside git)")
+    .option("--from <version>", "Run the codemods as if the project were on this version (to re-run them)")
+    .option("-y, --yes", "Don't ask before starting")
+    .addHelpText(
+      "after",
+      "\nExamples:\n  megh upgrade\n  megh upgrade 0.8.0 --dry-run\n  megh upgrade --tag next\n\n" +
+        "Commit your work first: the upgrade refuses uncommitted changes, so you can review it as one diff.",
+    )
+    .action(async (version: string | undefined, o) => {
+      // Loaded on demand: the codemods pull in ts-morph, which is large.
+      const { upgrade } = await import("./commands/upgrade");
+      exitCode = await upgrade({
+        cwd: cwd(),
+        version,
+        tag: o.tag,
+        from: o.from,
+        dryRun: o.dryRun,
+        force: o.force,
+        yes: o.yes,
+        confirm: run.confirm,
+      });
+    });
+
+  sub("self-update", "Update the globally installed megh CLI")
+    .option("--tag <tag>", "npm dist-tag: latest (default) or next")
+    .action(async (o) => {
+      exitCode = await selfUpdate({ tag: o.tag });
     });
 
   sub("make:agents", "Write AGENTS.md (and a CLAUDE.md that imports it) with this project's commands and Megh's rules for coding agents")

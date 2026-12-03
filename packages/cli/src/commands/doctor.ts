@@ -1,6 +1,7 @@
 import path from "path";
 import { c, icon } from "../utils/log";
 import { findProjectRoot, installedVersion } from "../utils/project";
+import { cachedDistTags, newerVersion, UpdateCheckOptions } from "../utils/registry";
 import { cliVersion } from "../utils/stubs";
 import { findTsConfig, readTsConfig } from "../utils/tsconfig";
 
@@ -81,8 +82,26 @@ export function runChecks(cwd: string, nodeVersion = process.versions.node): Che
   return checks;
 }
 
+/**
+ * Lines that say a newer Megh is out, for the project's `@meghjs/core` and
+ * for this CLI. Empty when up to date, offline, or the check is turned off.
+ */
+export async function updateNotices(cwd: string, opts: UpdateCheckOptions = {}): Promise<string[]> {
+  const tags = await cachedDistTags(opts);
+  if (!tags) return [];
+  const notices: string[] = [];
+  const root = findProjectRoot(cwd);
+  const core = root ? installedVersion("@meghjs/core", root) : null;
+  const forProject = core ? newerVersion(core, tags) : null;
+  if (forProject) notices.push(`Megh ${forProject} is out (this project has ${core}). Run: megh upgrade`);
+  const cli = cliVersion();
+  const forCli = newerVersion(cli, tags);
+  if (forCli) notices.push(`@meghjs/cli ${forCli} is out (this CLI is ${cli}). Run: megh self-update`);
+  return notices;
+}
+
 /** Print the checks and return the exit code: 1 if any check failed. */
-export function doctor(cwd = process.cwd()): number {
+export async function doctor(cwd = process.cwd(), updateCheck: UpdateCheckOptions = {}): Promise<number> {
   const checks = runChecks(cwd);
   const marks: Record<CheckStatus, string> = { ok: icon.success, warn: icon.warn, fail: icon.error };
   for (const check of checks) {
@@ -93,5 +112,8 @@ export function doctor(cwd = process.cwd()): number {
   console.log();
   if (failed) console.log(c.red(`${failed} check(s) failed${warned ? `, ${warned} warning(s)` : ""}.`));
   else console.log(c.green(`All checks passed${warned ? ` with ${warned} warning(s)` : ""}.`));
+  const notices = await updateNotices(cwd, updateCheck);
+  if (notices.length) console.log();
+  for (const notice of notices) console.log(`${icon.arrow} ${notice}`);
   return failed ? 1 : 0;
 }
