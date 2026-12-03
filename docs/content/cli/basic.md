@@ -53,8 +53,9 @@ npm i -g @meghjs/cli
 | `scaffold:rbac` | `sc:rbac` | Add roles and permissions to an app's users |
 | `template:list` | `templates` | List the model templates |
 | `make:agents` | | Write `AGENTS.md` (and a `CLAUDE.md` that imports it) for coding agents |
+| `make:hash` | | Print a value's hash, or check a value against a hash (`--verify`). See [Hashing a value](#hashing-a-value) |
 
-Every `make:*` command takes `-f` / `--force` to overwrite an existing file.
+Every `make:*` command that writes a file takes `-f` / `--force` to overwrite an existing file.
 The generators except `make:model` and the database ones (`make:migration`,
 `make:messaging`, `make:seeder`, `make:factory`) also write a unit test next to the file; pass
 `--notest` (or `-nt`) to skip it. See [Tests](/cli/generators#tests).
@@ -218,3 +219,39 @@ npx megh build
 ```
 
 Removes the output folder (`outDir`, usually `dist/`) and compiles the project with `tsconfig.build.json`.
+
+## Hashing a value
+
+```sh
+megh make:hash < password.txt
+```
+
+Prints the hash of a value, for example a password for a seeder, the way the
+app's [`Hash`](/core-concept/hashing) makes it. Run it in the project: it goes
+through the project's `@meghjs/core`, so the hash matches what the app makes.
+Outside a project only scrypt is available.
+
+The value comes from the argument, or from stdin when the argument is `-` or
+left out. A value typed on the command line ends up in your shell history, so
+pipe it in instead:
+
+```sh
+megh make:hash < password.txt
+printf %s "$ADMIN_PASSWORD" | megh make:hash -
+```
+
+One trailing newline is removed from stdin.
+
+| Option | Effect |
+| --- | --- |
+| `--scrypt`, `--bcrypt`, `--argon2` | The driver. Without one, the driver in `src/config/hashing.config.ts` or `app.useHashing({ ... })` when it's written there as a literal, else scrypt |
+| `--rounds <n>` | bcrypt cost (4 to 31), or argon2 iterations |
+| `--verify <hash>` | Check the value against `<hash>` instead: prints `match` (exit code 0) or `no match` (exit code 1) |
+
+The driver's cost settings are read from the same place as the driver.
+
+```sh
+megh make:hash --verify '$argon2id$v=19$m=19456,t=2,p=1$...' < password.txt
+```
+
+Quote the hash in single quotes so the shell leaves its `$` alone.
