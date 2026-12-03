@@ -4,6 +4,10 @@
   "description": "CLI for scaffolding and running Megh applications",
   "author": "Tareq Hossain",
   "license": "MIT",
+  "funding": {
+    "type": "opencollective",
+    "url": "https://opencollective.com/meghjs"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
