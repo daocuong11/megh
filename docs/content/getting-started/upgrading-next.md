@@ -8,6 +8,24 @@ description: "Breaking changes on main since 0.7.3, shipping in 0.8.0: messaging
 These changes are on `main` and ship in 0.8.0. This page becomes the upgrade
 guide for that release.
 
+::: tip Upgrade with one command
+Commit your work, then run:
+
+```sh
+npx @meghjs/cli@next upgrade --tag next
+```
+
+[`megh upgrade`](/cli/basic#upgrade) bumps the `@meghjs` packages, removes
+`ioredis`, `bullmq` and `kafkajs` if your code doesn't import them, and
+applies the changes below that it can make exactly: queue `driver` to
+`transport`, `setQueueDriver()`, `QueueDriver`, `JobsOptions`, queue
+`adapter`/`connection` to `redis`, the cache's `redisOptions`,
+`new Redis(url)` passed to the cache or rate limiter, `MEGH_QUEUE_DRIVER` in
+`.env` files, and `@ApiController` classes that render views. It lists the rest
+as manual steps with links to the sections here. Add `--dry-run` to see the
+changes first.
+:::
+
 0.8.0 adds [messaging](/advanced/messaging): one transport layer (`memory`,
 `redis` or `rabbitmq`) for distributed events, `@Listener` classes, retries,
 dead letters, dedupe and a transactional outbox. Queues, the Redis cache and

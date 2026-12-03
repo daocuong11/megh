@@ -19,6 +19,9 @@ npm i -g @meghjs/cli
 | `add` | | Add views, a Vite frontend or Inertia to an existing project |
 | `serve` | | Start the dev server with watch + rebuild |
 | `build` | | Compile using `tsconfig.build.json` |
+| `doctor` | | Check Node.js, `@meghjs/core`, `reflect-metadata` and the decorator settings |
+| `upgrade` | | Move the project to a new Megh version: packages, codemods, manual steps |
+| `self-update` | | Update the globally installed CLI |
 | `make:model` | `m:m` | Create a model: a plain class, a MeghORM model with `--orm` (columns from its migrations), or a TypeORM entity with `--typeorm` |
 | `sync:model` | `s:m` | Sync an existing model's columns with its migrations (was `update:model`) |
 | `make:resource` | `m:r` | Create a REST resource for a model: DTOs, CRUD service and controller |
@@ -218,3 +221,74 @@ npx megh build
 ```
 
 Removes the output folder (`outDir`, usually `dist/`) and compiles the project with `tsconfig.build.json`.
+
+## Doctor
+
+```sh
+npx megh doctor
+```
+
+Checks Node.js, `@meghjs/core`, `reflect-metadata` and the decorator settings
+in `tsconfig.json`, and exits with 1 if a check fails. It also says when a newer
+Megh is out, for the project (run `megh upgrade`) and for the CLI (run
+`megh self-update`). It asks npm at most once a day and stays quiet when
+offline. Set `MEGH_NO_UPDATE_CHECK=1` to turn that off.
+
+## Upgrade
+
+```sh
+npx megh upgrade                 # to the latest release
+npx megh upgrade 0.8.0           # to a given version
+npx megh upgrade --tag next      # to the latest prerelease
+npx megh upgrade --dry-run       # show what would change, change nothing
+```
+
+`megh upgrade` moves a project to a new Megh version:
+
+1. It refuses to run with uncommitted changes, so the upgrade is one diff you
+   can review. `--force` runs it anyway (also outside git).
+2. It finds the target version: the one you pass, else npm's `latest` tag
+   (`--tag next` for prereleases).
+3. It runs the codemods of every release between the project's version and
+   the target, oldest first. A codemod only changes code it fully
+   understands, keeps your formatting, and changes nothing on a second run.
+4. It moves every `@meghjs` package the project depends on (`core`, `cli`,
+   `ai`, `mcp`) to the target with your package manager (npm, pnpm, yarn or
+   bun, from `packageManager` or the lockfile), and adds or removes the
+   packages the release changed. Upgrading to 0.8.0 removes `ioredis`,
+   `bullmq` and `kafkajs` unless your `src/` imports them.
+5. It shows the diff of each changed file, then lists the manual steps: what it
+   couldn't change safely, each with a link to its section of the upgrade
+   guide. In the code, those spots get a `// TODO(megh-upgrade):` comment.
+
+| Option | Description |
+|--------|-------------|
+| `[version]` | The version to upgrade to, e.g. `0.8.0` or `0.8.0-next.2` |
+| `--tag <tag>` | The npm tag to upgrade to: `latest` (default) or `next` |
+| `--dry-run` | Show the changes and the install commands, write and install nothing |
+| `-f, --force` | Run with uncommitted changes |
+| `--from <version>` | Run the codemods as if the project were on this version, e.g. after a partial upgrade |
+| `-y, --yes` | Don't ask before starting |
+
+The codemods come with the CLI that runs them. To get a release's own
+codemods, run that release's CLI:
+
+```sh
+npx @meghjs/cli@0.8.0 upgrade 0.8.0
+```
+
+A prerelease counts as part of its release: going to `0.8.0-next.2` runs the
+0.8.0 codemods.
+
+## Self-update
+
+```sh
+megh self-update              # to the latest release
+megh self-update --tag next   # to the latest prerelease
+```
+
+Updates a globally installed `megh` with the package manager that installed
+it (`npm i -g`, `pnpm add -g`, `yarn global add` or `bun add -g`) and prints
+the old and new versions. Run through `npx`, there's nothing to update:
+`npx @meghjs/cli@latest` fetches the version you ask for. A CLI installed in a
+project moves with `megh upgrade`.
