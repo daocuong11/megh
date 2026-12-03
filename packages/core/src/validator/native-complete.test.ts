@@ -9,7 +9,7 @@ import { HttpResponse } from "../http/response";
 import { IsArrayNotEmpty } from "../http/validator-extend";
 import { PartialType } from "../http/map-types";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Post } from "../http/route-methods";
 import { Body } from "../http/params";
 
@@ -809,7 +809,7 @@ describe("async validators over HTTP", () => {
     @megh.IsString() @megh.Validate(IsFree) username!: string;
   }
 
-  @ApiController("/signup")
+  @Controller("/signup")
   class SignupController {
     @Post() create(@Body({ type: SignupDto } as any) body: SignupDto) {
       return { username: body.username };

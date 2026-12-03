@@ -1,6 +1,7 @@
 import { Command, CommanderError, InvalidArgumentError } from "commander";
 import { build } from "./commands/build";
 import { doctor } from "./commands/doctor";
+import { makeHash } from "./commands/hash";
 import { createApplication, DATABASES, FEATURES, PACKAGE_MANAGERS } from "./commands/new";
 import { routeList } from "./commands/route-list";
 import { serve } from "./commands/serve";
@@ -56,6 +57,8 @@ export type RunOptions = {
    * in a terminal; otherwise the changes are kept.
    */
   confirm?: (message: string) => Promise<boolean>;
+  /** Input for commands that read stdin, e.g. `make:hash`. Defaults to `process.stdin`. */
+  stdin?: NodeJS.ReadableStream & { isTTY?: boolean };
 };
 
 /**
@@ -211,12 +214,37 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
       makeAgents({ cwd: cwd(), force: o.force });
     });
 
+  sub("make:hash", "Print a value's hash (e.g. a password for a seeder), or check a value against a hash")
+    .argument("[value]", "The value to hash; `-` or none to read it from stdin")
+    .option("--scrypt", "Hash with scrypt")
+    .option("--bcrypt", "Hash with bcrypt (needs bcrypt or bcryptjs)")
+    .option("--argon2", "Hash with argon2id (needs argon2)")
+    .option("--rounds <n>", "bcrypt cost (4-31), or argon2 iterations", parseInteger)
+    .option("--verify <hash>", "Print `match` or `no match` (exit code 0 or 1) instead of hashing")
+    .addHelpText(
+      "after",
+      [
+        "",
+        "Without a driver flag, uses the driver in src/config/hashing.config.ts or",
+        "app.useHashing({ ... }) when it's written there as a literal, else scrypt. Hashing",
+        "goes through the project's @meghjs/core, so the result is what the app would make;",
+        "outside a project only scrypt is available.",
+        "",
+        "A value on the command line ends up in your shell history. Pipe it in instead:",
+        "  megh make:hash < password.txt",
+        "  megh make:hash --verify '$2b$12$...' < password.txt",
+      ].join("\n"),
+    )
+    .action(async (value: string | undefined, o) => {
+      exitCode = await makeHash({ cwd: cwd(), value, stdin: run.stdin, ...o });
+    });
+
   sub("route:list", "List the app's routes")
     .alias("routes")
     .option("--json", "Print JSON")
     .option(
       "--static",
-      "Scan @ApiController/@Get/@Post/... decorators in src/**/*.controller.ts instead of loading the code",
+      "Scan @Controller/@Get/@Post/... decorators in src/**/*.controller.ts instead of loading the code",
     )
     .addHelpText(
       "after",
@@ -444,7 +472,7 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     .option("--orm", "With -m, back the service with Megh ORM (the default)")
     .option("--typeorm", "With -m, back the service with a TypeORM repository and entity")
     .option("--root <dir>", "Folder under src/ to write to (also -rt)")
-    .option("--base-path", "Use @ApiController without a path prefix")
+    .option("--base-path", "Use @Controller without a path prefix")
     .action(async (name: string, o) => {
       await review(o, () => makeController(name, { cwd: cwd(), ...o }));
     });
@@ -615,9 +643,10 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
       [
         "",
         "Writes the users table (and roles, user_roles or users.role_id, permissions, api_keys",
-        "as chosen) as migrations and models; src/auth/ (password hashing, JWT or API-key helpers,",
-        "AppAuthentication, AppAuthorization, rbac.ts); an AuthService, DTOs and an AuthController",
-        "(POST /auth/register, POST /auth/login, GET /auth/me, /auth/api-keys); a roles seeder;",
+        "as chosen) as migrations and models; src/auth/ (JWT or API-key helpers, AppAuthentication,",
+        "AppAuthorization, rbac.ts); an AuthService (passwords hashed with Hash from @meghjs/core),",
+        "DTOs and an AuthController (POST /auth/register, POST /auth/login, GET /auth/me,",
+        "/auth/api-keys); a roles seeder;",
         "and registers them in src/app.ts. An existing users table gets the missing columns.",
       ].join("\n"),
     )

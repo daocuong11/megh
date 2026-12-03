@@ -1,8 +1,8 @@
-import { ApiController, Body, Delete, Get, Param, Post, Put, Query } from '@meghjs/core';
+import { Controller, Body, Delete, Get, Param, Post, Put, Query } from '@meghjs/core';
 import { CreateCategoryDto, ListCategoriesQuery, UpdateCategoryDto } from '../dtos/category.dto';
 import { CategoryService } from '../services/category.service';
 
-@ApiController('/categories')
+@Controller('/categories')
 export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}
 

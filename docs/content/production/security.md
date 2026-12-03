@@ -165,9 +165,9 @@ whole controller. It gets its own counter, so login attempts don't use up the
 app-wide allowance. `@RateLimit(false)` takes a route out:
 
 ```ts [src/controllers/auth.controller.ts]
-import { ApiController, Get, Post, RateLimit } from '@meghjs/core';
+import { Controller, Get, Post, RateLimit } from '@meghjs/core';
 
-@ApiController('/auth')
+@Controller('/auth')
 export class AuthController {
   @Post('/login')
   @RateLimit({ max: 5, window: '15m' })

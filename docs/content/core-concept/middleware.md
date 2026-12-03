@@ -70,11 +70,11 @@ export default app;
 Runs for every route on that controller:
 
 ```ts
-import { ApiController, Get, UseMiddleware } from '@meghjs/core';
+import { Controller, Get, UseMiddleware } from '@meghjs/core';
 import { LoggerMiddleware } from '../middlewares/logger.middleware';
 
 @UseMiddleware(LoggerMiddleware)
-@ApiController('/home')
+@Controller('/home')
 export class HomeController {
   @Get()
   sayHello() {
@@ -88,10 +88,10 @@ export class HomeController {
 Runs for a single route:
 
 ```ts
-import { ApiController, Get, UseMiddleware } from '@meghjs/core';
+import { Controller, Get, UseMiddleware } from '@meghjs/core';
 import { LoggerMiddleware } from '../middlewares/logger.middleware';
 
-@ApiController('/home')
+@Controller('/home')
 export class HomeController {
   @UseMiddleware(LoggerMiddleware)
   @Get()
@@ -115,7 +115,7 @@ Passing a class to `@UseMiddleware` crashed `app.run()` before 0.5.2.
 :::
 
 ::: info
-`@UseMiddleware` must sit above `@ApiController` on a class, and above the route
+`@UseMiddleware` must sit above `@Controller` on a class, and above the route
 decorator on a method — decorators apply bottom-up.
 :::
 

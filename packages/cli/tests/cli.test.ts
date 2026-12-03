@@ -116,14 +116,14 @@ describe("route scanning", () => {
 
   it("reads controller and method decorators", () => {
     const src = `
-@ApiController('/users')
+@Controller('/users')
 export class UserController {
   @Get()
   list() {}
   @Post({ path: '/create' })
   async create() {}
 }
-@ApiController
+@Controller
 export class HomeController {
   @Get('/health')
   health() {}
@@ -137,16 +137,16 @@ export class HomeController {
 
   it("reads @Authorized and @Public for the AUTH column (#142)", () => {
     const src = `
-import { ApiController, Authorized, Get, Public } from '@meghjs/core';
+import { Controller, Authorized, Get, Public } from '@meghjs/core';
 
 @Authorized('jwt')
-@ApiController('/admin')
+@Controller('/admin')
 export class AdminController {
   @Get('/')
   list() {}
 }
 
-@ApiController('/posts')
+@Controller('/posts')
 export class PostController {
   @Public()
   @Get('/')
@@ -161,7 +161,7 @@ export class PostController {
 }
 
 @Public()
-@ApiController
+@Controller
 export class HealthController {
   @Authorized()
   @Get('/deep')
@@ -178,7 +178,7 @@ export class HealthController {
 
   it("reads @Tool from @meghjs/ai, with the default tool name", () => {
     const src = `
-@ApiController('/orders')
+@Controller('/orders')
 export class OrderController {
   @Get('/:id')
   @Tool({ description: "Look up one order by its ID." })
@@ -297,7 +297,7 @@ describe("generators", () => {
     makeController("admin/product", { cwd: tmp, model: "product" });
     const ctrl = read("src", "admin", "controllers", "product.controller.ts");
     expect(ctrl).toContain("class ProductController");
-    expect(ctrl).toContain("@ApiController('/admin/products')");
+    expect(ctrl).toContain("@Controller('/admin/products')");
     expect(ctrl).toContain("from '../../services/product.service'");
     expect(ctrl).toContain("from '../../dtos/product.dto'");
     expect(read("src", "services", "product.service.ts")).toContain("Product.findOrFail(id)");
@@ -319,7 +319,7 @@ describe("generators", () => {
     );
     makeController("Users", { cwd: tmp, resource: true });
     const ctrl = read("src", "controllers", "users.controller.ts");
-    expect(ctrl).toContain("@ApiController('/users')");
+    expect(ctrl).toContain("@Controller('/users')");
     expect(ctrl).not.toContain("/userses");
   });
 

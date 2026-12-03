@@ -163,9 +163,9 @@ app.run(4000);
 ### Controller style
 
 ```typescript
-import { Megh, ApiController, Get } from "@meghjs/core";
+import { Megh, Controller, Get } from "@meghjs/core";
 
-@ApiController("/")
+@Controller("/")
 class HelloController {
   @Get()
   sayHello() {
@@ -205,9 +205,9 @@ app.run(4000);
 ### Controllers
 
 ```typescript
-import { ApiController, Get, Post, Put, Delete } from '@meghjs/core';
+import { Controller, Get, Post, Put, Delete } from '@meghjs/core';
 
-@ApiController('/users')
+@Controller('/users')
 class UserController {
   @Get('/')
   getAll() { ... }
@@ -326,11 +326,11 @@ resolved through DI, so they can use constructor injection. Instances work too:
 ```typescript
 // Apply to entire controller
 @UseMiddleware(LoggingMiddleware)
-@ApiController('/users')
+@Controller('/users')
 class UserController { ... }
 
 // Or apply to a specific route
-@ApiController('/users')
+@Controller('/users')
 class UserController {
   @UseMiddleware([LoggingMiddleware, new RateLimitMiddleware(100)])
   @Get('/')
@@ -382,7 +382,7 @@ app.useAuthentication(JwtAuthentication);
 **3 — Read the user in any controller:**
 
 ```typescript
-@ApiController("/me")
+@Controller("/me")
 class MeController {
   @Get()
   whoami(@AuthUser() user: User) {
@@ -430,7 +430,7 @@ app.useAuthorization({ jwt: JwtAuthorization, apiKey: ApiKeyAuthorization });
 ```typescript
 // Protect entire controller
 @Authorized()
-@ApiController('/admin')
+@Controller('/admin')
 class AdminController {
   @Get('/')
   dashboard(@AuthUser() user: User) {
@@ -439,7 +439,7 @@ class AdminController {
 }
 
 // Protect specific route with roles
-@ApiController('/admin')
+@Controller('/admin')
 class AdminController {
   @Authorized({ roles: ['admin'] })
   @Get('/stats')
@@ -1077,7 +1077,7 @@ limit unless you pass your own `limits`. The smaller of this limit and
 
 ```typescript
 import {
-  ApiController,
+  Controller,
   Post,
   FileStorage,
   UploadFile,
@@ -1085,7 +1085,7 @@ import {
   OpenApi,
 } from "@meghjs/core";
 
-@ApiController("/files")
+@Controller("/files")
 class FileController {
   constructor(private readonly fileStorage: FileStorage) {}
 

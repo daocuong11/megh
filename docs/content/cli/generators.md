@@ -129,7 +129,7 @@ model (`--orm` says so explicitly). To use a [TypeORM](/advanced/database)
 repository instead, add `--typeorm`.
 
 Use `-rt <dir>` to place the file under a different directory, and `--base-path`
-to emit `@ApiController` without a route prefix.
+to emit `@Controller` without a route prefix.
 
 ## Service
 

@@ -69,7 +69,6 @@ describe("scaffold:auth", () => {
       "create_api_keys_table.ts",
     ]);
     for (const f of [
-      "src/auth/password.ts",
       "src/auth/jwt.ts",
       "src/auth/api-keys.ts",
       "src/auth/authentication.ts",
@@ -93,6 +92,15 @@ describe("scaffold:auth", () => {
     expect(user).toContain("delete json.password;");
     expect(read("src/models/role.model.ts")).toContain('@BelongsToMany(() => Permission, { table: "role_permissions" })');
     expect(read("src/models/api-key.model.ts")).toContain("delete json.key_hash;");
+
+    // Passwords go through Hash from @meghjs/core; no hashing code of its own.
+    expect(exists("src/auth/password.ts")).toBe(false);
+    const service = read("src/services/auth.service.ts");
+    expect(service).toMatch(/import \{[^}]*\bHash\b[^}]*\} from "@meghjs\/core";/);
+    expect(service).toContain("constructor(private readonly hash: Hash) {}");
+    expect(service).toContain("password: await this.hash.make(input.password)");
+    expect(service).toContain("await this.hash.check(input.password, user.password)");
+    expect(service).toContain("if (rehash) user.password = await this.hash.make(input.password);");
 
     expect(read("src/auth/authentication.ts")).toContain('User.with("roles.permissions")');
     expect(read("src/auth/authorization.ts")).toContain("hasPermission(user, options.permissions)");
@@ -147,6 +155,7 @@ describe("scaffold:auth", () => {
     expect(read("src/models/user.model.ts")).toMatch(/password!: string \| null;/);
     // Columns the existing table lacks are not used.
     expect(read("src/services/auth.service.ts")).not.toContain("last_login_at");
+    expect(read("src/services/auth.service.ts")).toContain("if (rehash) await user.save();");
   });
 
   it("refuses to overwrite auth files, and runs again with --force", async () => {

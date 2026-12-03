@@ -1,7 +1,7 @@
-import { ApiController, Get, Results } from '@meghjs/core';
+import { Controller, Get, Results } from '@meghjs/core';
 import { HomeService } from '../services/home.service';
 
-@ApiController('/')
+@Controller('/')
 export class HomeController {
   constructor(private readonly homeService: HomeService) {}
 

@@ -62,9 +62,9 @@ and enable decorators in `tsconfig.json`:
 A minimal app:
 
 ```typescript
-import { Megh, ApiController, Get } from "@meghjs/core";
+import { Megh, Controller, Get } from "@meghjs/core";
 
-@ApiController("/")
+@Controller("/")
 class HelloController {
   @Get()
   sayHello() {
@@ -92,7 +92,7 @@ Define routes with decorators, and read params, query, body, headers and the
 current user with parameter decorators.
 
 ```typescript
-@ApiController("/users")
+@Controller("/users")
 class UserController {
   constructor(private readonly users: UserService) {}
 

@@ -109,7 +109,7 @@ export function Catch(...types: ErrorClass[]): ClassDecorator {
  * filters.
  *
  *   @UseFilters(PaymentErrorFilter)
- *   @ApiController("/payments")
+ *   @Controller("/payments")
  *   class PaymentsController {}
  */
 export function UseFilters(

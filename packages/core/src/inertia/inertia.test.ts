@@ -2,7 +2,7 @@ import "reflect-metadata";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get } from "../http/route-methods";
 import { Results } from "../http/results";
 import { ValidationErrorException } from "../errors/http-exceptions";
@@ -13,7 +13,7 @@ import { inertia, serializePage, type InertiaOptions } from "./index";
 const root = path.join(__dirname, "__fixtures__", "views");
 const SECRET = "inertia-test-secret-that-is-long-enough!!";
 
-@ApiController("/users")
+@Controller("/users")
 class UsersController {
   @Get("/:id")
   show() {

@@ -32,10 +32,10 @@ installed.
 ## Mark routes as tools
 
 ```ts
-import { ApiController, Authorized, Body, Get, Param, Post } from "@meghjs/core";
+import { Controller, Authorized, Body, Get, Param, Post } from "@meghjs/core";
 import { Tool } from "@meghjs/ai";
 
-@ApiController("/orders")
+@Controller("/orders")
 export class OrderController {
   constructor(private readonly orders: OrderService) {}
 
@@ -100,7 +100,7 @@ forwarded:
 import Anthropic from "@anthropic-ai/sdk";
 import { ToolSet } from "@meghjs/ai";
 
-@ApiController("/assistant")
+@Controller("/assistant")
 export class AssistantController {
   private readonly anthropic = new Anthropic();
 

@@ -25,9 +25,9 @@ app.run();
 ```
 
 ```ts [controllers/welcome.controller.ts]
-import { ApiController, Get } from '@meghjs/core';
+import { Controller, Get } from '@meghjs/core';
 
-@ApiController
+@Controller
 export class WelcomeController {
 
     @Get()

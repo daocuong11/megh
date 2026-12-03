@@ -24,6 +24,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Validation', link: '/core-concept/validation' },
       { text: 'Error Handling', link: '/core-concept/error-handling' },
       { text: 'Authentication', link: '/core-concept/authentication' },
+      { text: 'Hashing', link: '/core-concept/hashing' },
       { text: 'Request Context', link: '/core-concept/request-context' },
     ],
   },

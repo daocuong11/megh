@@ -14,7 +14,7 @@ It's a Megh plugin, so it loads by itself once it's installed.
 ```ts
 import { Tool, ToolSet } from "@meghjs/ai";
 
-@ApiController("/orders")
+@Controller("/orders")
 export class OrderController {
   @Get("/:id")
   @Authorized()
