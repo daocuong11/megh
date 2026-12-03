@@ -15,17 +15,24 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
-    text: 'Fundamentals',
+    text: 'The Basics',
     items: [
       { text: 'Controllers', link: '/core-concept/controller' },
-      { text: 'Dependency Injection', link: '/core-concept/dependency-injection' },
-      { text: 'Configuration', link: '/core-concept/configuration' },
       { text: 'Middleware', link: '/core-concept/middleware' },
       { text: 'Validation', link: '/core-concept/validation' },
       { text: 'Error Handling', link: '/core-concept/error-handling' },
-      { text: 'Authentication', link: '/core-concept/authentication' },
-      { text: 'Hashing', link: '/core-concept/hashing' },
+      { text: 'Configuration', link: '/core-concept/configuration' },
+      { text: 'Dependency Injection', link: '/core-concept/dependency-injection' },
       { text: 'Request Context', link: '/core-concept/request-context' },
+    ],
+  },
+  {
+    text: 'Security',
+    items: [
+      { text: 'Authentication', link: '/core-concept/authentication' },
+      { text: 'Sessions', link: '/advanced/sessions' },
+      { text: 'Hashing', link: '/core-concept/hashing' },
+      { text: 'Security Hardening', link: '/production/security' },
     ],
   },
   {
@@ -42,57 +49,53 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
-    text: 'Techniques',
+    text: 'Frontend',
+    items: [
+      { text: 'Views', link: '/advanced/views' },
+      { text: 'Vite', link: '/advanced/vite' },
+      { text: 'Inertia.js', link: '/advanced/inertia' },
+    ],
+  },
+  {
+    text: 'Files and Storage',
+    items: [
+      { text: 'File Uploads', link: '/advanced/file-uploads' },
+      { text: 'Storage', link: '/advanced/storage' },
+    ],
+  },
+  {
+    text: 'Messaging and Background Work',
     items: [
       { text: 'Messaging', link: '/advanced/messaging' },
       { text: 'Events', link: '/advanced/events' },
       { text: 'Queue', link: '/advanced/queue' },
-      { text: 'Mail', link: '/advanced/mail' },
       { text: 'Scheduler', link: '/advanced/scheduler' },
-      { text: 'Caching', link: '/advanced/caching' },
-      { text: 'File Uploads', link: '/advanced/file-uploads' },
-      { text: 'Storage', link: '/advanced/storage' },
-      { text: 'Views', link: '/advanced/views' },
-      { text: 'Vite', link: '/advanced/vite' },
-      { text: 'Inertia.js', link: '/advanced/inertia' },
-      { text: 'Sessions', link: '/advanced/sessions' },
-      { text: 'Logging', link: '/advanced/logging' },
-      { text: 'Health Checks', link: '/advanced/health' },
-      { text: 'Testing', link: '/advanced/testing' },
+      { text: 'Mail', link: '/advanced/mail' },
     ],
   },
   {
-    text: 'Integrations',
+    text: 'APIs and Realtime',
     items: [
       { text: 'OpenAPI', link: '/microservices/openapi' },
       { text: 'WebSocket', link: '/microservices/websocket' },
+      { text: 'Caching', link: '/advanced/caching' },
     ],
-  },
-  {
-    text: 'Extending',
-    items: [{ text: 'Plugins', link: '/advanced/plugins' }],
   },
   {
     text: 'AI',
     items: [
-      { text: 'MCP Server', link: '/ai/mcp' },
       { text: 'LLM Tools', link: '/ai/tools' },
       { text: 'Agents', link: '/ai/agents' },
+      { text: 'MCP Server', link: '/ai/mcp' },
     ],
   },
   {
-    text: 'Production',
+    text: 'Testing and Operations',
     items: [
+      { text: 'Testing', link: '/advanced/testing' },
+      { text: 'Logging', link: '/advanced/logging' },
+      { text: 'Health Checks', link: '/advanced/health' },
       { text: 'Deployment', link: '/production/deployment' },
-      { text: 'Security Hardening', link: '/production/security' },
-    ],
-  },
-  {
-    text: 'Reference',
-    items: [
-      { text: 'API Reference', link: '/reference/api' },
-      { text: 'Versioning Policy', link: '/reference/versioning' },
-      { text: 'FAQ and Troubleshooting', link: '/reference/faq' },
     ],
   },
   {
@@ -112,6 +115,18 @@ const sidebar: DefaultTheme.SidebarItem[] = [
           { text: 'RBAC', link: '/cli/scaffold/rbac' },
         ],
       },
+    ],
+  },
+  {
+    text: 'Extending',
+    items: [{ text: 'Plugins', link: '/advanced/plugins' }],
+  },
+  {
+    text: 'Reference',
+    items: [
+      { text: 'API Reference', link: '/reference/api' },
+      { text: 'Versioning Policy', link: '/reference/versioning' },
+      { text: 'FAQ and Troubleshooting', link: '/reference/faq' },
     ],
   },
   {
