@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  @include('partials.head')
+  <title>@yield('title', 'Dashboard') · {{ appName }}</title>
+  @stack('styles')
+</head>
+<body>
+  @include('partials.header')
+
+  <div class="app">
+    @include('partials.sidebar', { active })
+
+    <main class="page">
+      @include('partials.flash')
+      @yield('content')
+    </main>
+  </div>
+
+  @stack('scripts')
+</body>
+</html>

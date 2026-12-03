@@ -55,11 +55,21 @@ import {
 import { defineGate, type GateCheck } from "../security/gate";
 import { MeghScheduler } from "../scheduler";
 import { isScheduledTask } from "../scheduler/schedule-registry";
-import { isApiController } from "../common/container";
+import { isController } from "../common/container";
 import { AutoControllerOptions, IResponse } from "./types";
 
 import { CacheManager } from "../observability/cache";
 import { Mailer } from "../mail/mailer";
+import { Storage } from "../storage/storage";
+import type { StorageConfig } from "../storage/types";
+import { Hash } from "../hashing/hash";
+import type { HashingConfig } from "../hashing/types";
+import { registerTracing, type TracingOptions } from "../observability/tracing";
+import {
+  Monitor,
+  type MonitorOptions,
+  type MonitorService,
+} from "../observability/monitor";
 import { Messaging } from "../messaging/bus";
 import type { MessagingConfig } from "../messaging/config";
 import {
@@ -169,9 +179,12 @@ export class MeghApplication implements IMeghApplication {
   private vite: Vite | undefined;
   private usesCache = false;
   private usesMail = false;
+  private usesStorage = false;
   private usesMessaging = false;
   private usesSecurityHeaders = false;
   private usesCompression = false;
+  private usesTracing = false;
+  private monitor: Monitor | undefined;
   private usesMethodOverride = false;
   /** The session store Megh created, closed on shutdown. */
   private ownedSessionStore: SessionStore | null = null;
@@ -399,6 +412,62 @@ export class MeghApplication implements IMeghApplication {
       Mailer.configure(options as MailConfig | undefined);
     }
     this.usesMail = true;
+    return this;
+  }
+
+  /**
+   * Set the storage disks: inject `Storage` (or a disk with
+   * `@InjectDisk('s3')`) to read and write files on them.
+   *
+   *   app.useStorage({
+   *     default: 'local',
+   *     disks: {
+   *       local: { driver: 'local', root: 'storage' },
+   *       s3: { driver: 's3', bucket: 'uploads', region: 'eu-west-1' },
+   *     },
+   *   })
+   *   app.useStorage(StorageSettings) // an @AppConfig class returning StorageConfig
+   *
+   * Throws at startup when a disk's settings are invalid.
+   */
+  useStorage(options?: StorageConfig | Constructor<MeghConfig<StorageConfig>>) {
+    if (
+      typeof options === "function" &&
+      options.prototype != null &&
+      typeof options.prototype.config === "function"
+    ) {
+      Storage.configure(
+        GetConfig(options as Constructor<MeghConfig<StorageConfig>>),
+      );
+    } else {
+      Storage.configure(options as StorageConfig | undefined);
+    }
+    this.usesStorage = true;
+    return this;
+  }
+
+  /**
+   * Set how `Hash` hashes passwords. Without it, scrypt with OWASP's
+   * settings. `Hash.check()` still reads hashes made by any driver.
+   *
+   *   app.useHashing({ driver: 'argon2' })
+   *   app.useHashing({ driver: 'bcrypt', bcrypt: { rounds: 12 } })
+   *   app.useHashing(HashingSettings) // an @AppConfig class returning HashingConfig
+   *
+   * Throws when the driver name or a setting is invalid.
+   */
+  useHashing(options?: HashingConfig | Constructor<MeghConfig<HashingConfig>>) {
+    if (
+      typeof options === "function" &&
+      options.prototype != null &&
+      typeof options.prototype.config === "function"
+    ) {
+      Hash.configure(
+        GetConfig(options as Constructor<MeghConfig<HashingConfig>>),
+      );
+    } else {
+      Hash.configure(options as HashingConfig | undefined);
+    }
     return this;
   }
 
@@ -795,6 +864,105 @@ export class MeghApplication implements IMeghApplication {
    *   app.useCompression()
    *   app.useCompression({ encodings: ['gzip'] })
    */
+  /**
+   * Trace every request with OpenTelemetry: one SERVER span per request,
+   * named after the route, continuing an incoming `traceparent`. Needs
+   * `@opentelemetry/api`; set up the SDK and exporter before the app starts.
+   *
+   *   app.useTracing({ ignore: ['/health', '/ready'] })
+   */
+  useTracing(options: TracingOptions = {}) {
+    this.assertNotStarted("useTracing");
+    if (this.usesTracing) {
+      throw new SystemUseError("[Megh] useTracing() is already on.");
+    }
+    this.usesTracing = true;
+    registerTracing(this.fastify, options);
+    return this;
+  }
+
+  /**
+   * Serve live metrics, logs, routes and service status for `megh monit`:
+   * `GET /_megh/monitor` (snapshot) and `GET /_megh/monitor/stream` (SSE).
+   *
+   *   app.useMonitor()                                   // this machine only
+   *   app.useMonitor({ token: process.env.MEGH_MONITOR_TOKEN })
+   *
+   * Without a token only loopback requests are answered, and production
+   * refuses to start.
+   */
+  useMonitor(options: MonitorOptions = {}) {
+    this.assertNotStarted("useMonitor");
+    if (this.monitor) {
+      throw new SystemUseError("[Megh] useMonitor() is already on.");
+    }
+    const monitor = new Monitor(
+      {
+        name:
+          process.env.MEGH_APP_NAME ??
+          process.env.npm_package_name ??
+          require("path").basename(process.cwd()),
+        services: () => this.monitorServices(),
+        health: () => this.health.run(5000, this.isDevelopment()),
+      },
+      options,
+    );
+    if (!monitor.hasToken && process.env.NODE_ENV === "production") {
+      throw new SystemUseError(
+        "[Megh] useMonitor() needs a token in production. Set MEGH_MONITOR_TOKEN or pass { token }.",
+      );
+    }
+    monitor.install(this.fastify);
+    this.monitor = monitor;
+    return this;
+  }
+
+  private monitorServices(): MonitorService[] {
+    const on = (name: string, enabled: boolean, detail?: string) => ({
+      name,
+      enabled,
+      ...(detail ? { detail } : {}),
+    });
+    const checks = this.health.names();
+    return [
+      on("Mail", this.usesMail),
+      on("Cache", this.usesCache),
+      on("Storage", this.usesStorage),
+      on("Messaging", this.usesMessaging || Messaging.isConfigured),
+      on(
+        "Queue workers",
+        this._workers.length > 0,
+        this._workers.length ? `${this._workers.length} running` : undefined,
+      ),
+      on(
+        "Scheduler",
+        this.schedulerTasks.length > 0 || this.registerSchedulerAuto,
+        this.schedulerTasks.length
+          ? `${this.schedulerTasks.length} task classes`
+          : undefined,
+      ),
+      on("Socket.IO", this._hasWebsocket),
+      on("Sessions", this.usesSession),
+      on("Rate limit", Boolean(this.rateLimitOptions)),
+      on("Security headers", this.usesSecurityHeaders),
+      on("Compression", this.usesCompression),
+      on("Tracing", this.usesTracing),
+      on("Views", Boolean(this.viewEngine)),
+      on("Vite", Boolean(this.vite)),
+      on("Inertia", Boolean(this.inertia)),
+      on(
+        "Health checks",
+        checks.length > 0,
+        checks.length ? checks.join(", ") : undefined,
+      ),
+      on(
+        "Plugins",
+        this.pluginNames.length > 0,
+        this.pluginNames.length ? this.pluginNames.join(", ") : undefined,
+      ),
+    ];
+  }
+
   useCompression(options: CompressionOptions = {}) {
     this.assertNotStarted("useCompression");
     if (this.usesCompression) {
@@ -1031,10 +1199,12 @@ export class MeghApplication implements IMeghApplication {
     );
     if (safeControllers.length > 0) {
       for (const controller of safeControllers) {
-        if (isApiController(controller)) {
+        if (isController(controller)) {
           await this.router.buildController(controller);
         } else {
-          throw new SystemUseError("Not an API controller.");
+          throw new SystemUseError(
+            "Not a controller. Add @Controller() to the class.",
+          );
         }
       }
     }
@@ -1067,7 +1237,7 @@ export class MeghApplication implements IMeghApplication {
     for (const exported of exports) {
       if (
         typeof exported === "function" &&
-        isApiController(exported) &&
+        isController(exported) &&
         !this.controllers.includes(exported)
       ) {
         this.controllers.push(exported);
@@ -1205,6 +1375,16 @@ export class MeghApplication implements IMeghApplication {
         internalLogger("app").error(
           { err },
           "Closing the mail transports failed",
+        );
+      }
+    }
+    if (this.usesStorage) {
+      try {
+        await Storage.close();
+      } catch (err) {
+        internalLogger("app").error(
+          { err },
+          "Closing the storage disks failed",
         );
       }
     }

@@ -1,0 +1,39 @@
+{{-- Top navbar: logo, theme switch and the account menu. --}}
+<header class="app-header">
+  <a href="/dashboard" class="header-box brand">
+    <img src="/static/megh-logo.svg" alt="MeghJs">
+    <span class="brand-divider"></span>
+    <span class="brand-name">Admin</span>
+  </a>
+
+  <div class="header-spacer"></div>
+
+  @include('partials.theme-toggle')
+
+  @auth
+    <div class="account">
+      <a href="/profile" class="header-box">
+        <span class="avatar">{{ initials(auth.user.name) }}</span>
+        <span>
+          <span class="line-1">Hello, {{ auth.user.name.split(' ')[0] }}</span>
+          <span class="line-2">Account <i class="fas fa-caret-down is-size-7"></i></span>
+        </span>
+      </a>
+      <div class="account-menu">
+        <p class="has-text-weight-bold">{{ auth.user.name }}</p>
+        <p class="muted is-size-7 mb-2">{{ auth.user.email }}</p>
+        <div class="tags mb-1">
+          @foreach(auth.user.roles as role)
+            <span class="tag is-brand">{{ role.name }}</span>
+          @endforeach
+        </div>
+        <hr>
+        <a href="/profile"><i class="fas fa-user fa-fw"></i> Your profile</a>
+        <hr>
+        <form method="post" action="/logout">
+          <button class="button is-small is-fullwidth">Sign out</button>
+        </form>
+      </div>
+    </div>
+  @endauth
+</header>

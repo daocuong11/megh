@@ -27,7 +27,7 @@ import { Expose, Transform, Type } from "class-transformer";
 import { compileValidator } from "./compiled-validation";
 import { transformAndValidate } from "./validation-utils";
 import { MeghApplication } from "../../core/application";
-import { ApiController } from "../../http/controller";
+import { Controller } from "../../http/controller";
 import { Post, Get } from "../../http/route-methods";
 import { Body, Query } from "../../http/params";
 
@@ -324,7 +324,7 @@ describe("compileValidator", () => {
 
 // ─── HTTP: the same requests answer the same with the flag on and off ───────
 
-@ApiController("/compiled")
+@Controller("/compiled")
 class CompiledController {
   @Post("/users")
   create(@Body() body: UserDto) {

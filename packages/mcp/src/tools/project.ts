@@ -55,7 +55,7 @@ export function registerProjectTools({ server, project, readOnly }: ToolContext)
         static: z
           .boolean()
           .optional()
-          .describe("Scan @ApiController/@Get/... decorators without running code (only string-literal paths)."),
+          .describe("Scan @Controller/@Get/... decorators without running code (only string-literal paths)."),
       },
       annotations: { readOnlyHint: true },
     },

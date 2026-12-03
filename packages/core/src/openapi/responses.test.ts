@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { IsEmail, IsInt, IsOptional, IsString, Min } from "class-validator";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get, Post, Put } from "../http/route-methods";
 import { Body, Param, Query } from "../http/params";
 import { Authorized, CanAuthorize } from "../http/middleware";
@@ -54,7 +54,7 @@ class RsAuthorization {
   }
 }
 
-@ApiController("/rs")
+@Controller("/rs")
 @ApiResponse(500, { description: "Something broke" })
 class RsController {
   @Get("/users")

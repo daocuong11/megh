@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import ts from "typescript";
 import { runCli } from "../src/program";
-import { makeEvent, makeListener, makeQueue, makeTask, makeWorker } from "../src/generators/make";
+import { makeAgent, makeEvent, makeListener, makeQueue, makeTask, makeWorker } from "../src/generators/make";
 
 let tmp: string;
 let info: ReturnType<typeof vi.spyOn>;
@@ -172,6 +172,49 @@ describe("make:task", () => {
   });
 });
 
+describe("make:agent", () => {
+  it("creates an @Agent on Anthropic with a spec", () => {
+    makeAgent("SupportTriage", { cwd: tmp });
+    const agent = read("src", "agents", "support-triage.agent.ts");
+    expect(agent).toContain("import { Agent, MeghAgent } from '@meghjs/ai';");
+    expect(agent).toContain("name: 'support-triage',");
+    expect(agent).toContain("model: { provider: 'anthropic', id: 'claude-sonnet-5-5' },");
+    expect(agent).toContain("tools: { tags: ['support-triage'] },");
+    expect(agent).toContain("queue: 'agents',");
+    expect(agent).toContain("export class SupportTriageAgent extends MeghAgent<SupportTriageInput> {");
+    expect(agent).not.toMatch(/\{(ClassName|Base|AgentName|Provider|ModelId|QueueName|Tag)\}/);
+    const spec = read("src", "agents", "support-triage.agent.spec.ts");
+    expect(spec).toContain("import { SupportTriageAgent } from './support-triage.agent';");
+    expect(logged()).toContain("app.useAgents([SupportTriageAgent])");
+    expect(logged()).toContain("npm install @meghjs/ai @anthropic-ai/sdk");
+  });
+
+  it("takes a provider, model, queue and tags", () => {
+    makeAgent("billing/Refunds", { cwd: tmp, provider: "openai", model: "gpt-5", queue: "ai", tags: "orders, billing", notest: true });
+    const agent = read("src", "billing", "agents", "refunds.agent.ts");
+    expect(agent).toContain("model: { provider: 'openai', id: 'gpt-5' },");
+    expect(agent).toContain("tools: { tags: ['orders', 'billing'] },");
+    expect(agent).toContain("queue: 'ai',");
+    expect(exists("src", "billing", "agents", "refunds.agent.spec.ts")).toBe(false);
+    expect(logged()).toContain("npm install @meghjs/ai openai");
+  });
+
+  it("rejects bad options", () => {
+    expect(() => makeAgent("A", { cwd: tmp, provider: "gemini" })).toThrow(/Unknown --provider/);
+    expect(() => makeAgent("A", { cwd: tmp, provider: "openai" })).toThrow(/--model/);
+    expect(() => makeAgent("A", { cwd: tmp, model: "x'y" })).toThrow(/Invalid --model/);
+    expect(() => makeAgent("A", { cwd: tmp, tags: "a b" })).toThrow(/Invalid --tags/);
+    expect(() => makeAgent("A", { cwd: tmp, queue: "a:b" })).toThrow(/Invalid queue name/);
+    expect(exists("src", "agents")).toBe(false);
+  });
+
+  it("drops the hint once the app registers it", () => {
+    writeApp("app.useAgents([TriageAgent]);\n");
+    makeAgent("Triage", { cwd: tmp });
+    expect(logged()).not.toContain("Register it");
+  });
+});
+
 describe("command line", () => {
   it("runs every new command and alias", async () => {
     const run = (...args: string[]) => runCli(args, { cwd: tmp });
@@ -187,6 +230,8 @@ describe("command line", () => {
     expect(await run("m:task", "J", "--interval", "1000")).toBe(0);
     expect(await run("make:scheduler", "K")).toBe(0);
     expect(await run("make:task", "L", "-rt", "jobs")).toBe(0);
+    expect(await run("make:agent", "M", "-t", "orders")).toBe(0);
+    expect(await run("m:agent", "N", "--provider", "openai", "--model", "gpt-5", "-nt")).toBe(0);
 
     expect(read("src", "listeners", "c.listener.ts")).toContain("MeghEventListener<AEvent>");
     expect(exists("src", "events", "z.event.ts")).toBe(true);
@@ -195,6 +240,9 @@ describe("command line", () => {
     expect(read("src", "tasks", "j.task.ts")).toContain("@Interval(1000)");
     expect(exists("src", "tasks", "k.task.ts")).toBe(true);
     expect(exists("src", "jobs", "l.task.ts")).toBe(true);
+    expect(read("src", "agents", "m.agent.ts")).toContain("tools: { tags: ['orders'] },");
+    expect(read("src", "agents", "n.agent.ts")).toContain("provider: 'openai'");
+    expect(exists("src", "agents", "n.agent.spec.ts")).toBe(false);
   });
 });
 
@@ -209,6 +257,7 @@ describe("generated code", () => {
     makeWorker("Report", { cwd: tmp, queue: "reports" });
     makeTask("Cleanup", { cwd: tmp });
     makeTask("Poll", { cwd: tmp, interval: 1000 });
+    makeAgent("SupportTriage", { cwd: tmp });
 
     const files = [
       "events/user-created.event.ts",
@@ -218,6 +267,8 @@ describe("generated code", () => {
       "workers/report.worker.ts",
       "tasks/cleanup.task.ts",
       "tasks/poll.task.ts",
+      "agents/support-triage.agent.ts",
+      "agents/support-triage.agent.spec.ts",
     ].map((f) => path.join(tmp, "src", f));
 
     const coreSrc = path.resolve(__dirname, "../../core/src/index.ts");
@@ -232,7 +283,11 @@ describe("generated code", () => {
       strict: false,
       noEmit: true,
       baseUrl: tmp,
-      paths: { "@meghjs/core": [coreSrc] },
+      paths: {
+        "@meghjs/core": [coreSrc],
+        "@meghjs/ai": [path.resolve(__dirname, "../../ai/src/index.ts")],
+        vitest: [path.dirname(require.resolve("vitest/package.json"))],
+      },
     });
     const ours = new Set(files.map((f) => path.normalize(f)));
     const errors = ts

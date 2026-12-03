@@ -1,0 +1,64 @@
+{{-- Create (user is null) and edit share this form. --}}
+@extends('layouts.app')
+
+@section('title', user ? 'Edit ' + user.name : 'New user')
+
+@section('content')
+  @js
+    // After a failed submit, show what was ticked then; otherwise the saved values.
+    const submitted = form.old('name', null) !== null;
+    const checkedRoles = submitted ? [].concat(form.old('roles', [])).map(Number) : userRoleIds;
+    const isActive = submitted ? form.old('is_active', null) !== null : (user ? user.is_active : true);
+  @endjs
+
+  <nav class="breadcrumb" aria-label="breadcrumbs">
+    <ul>
+      <li><a href="/users">Users</a></li>
+      <li class="is-active"><a aria-current="page">{{ user ? user.name : 'New user' }}</a></li>
+    </ul>
+  </nav>
+
+  <div class="box" style="max-width: 640px">
+    <h1 class="page-title mb-4">{{ user ? 'Edit user' : 'New user' }}</h1>
+
+    <form method="post" action="{{ user ? '/users/' + user.id : '/users' }}">
+      @if(user)
+        @method('PUT')
+      @endif
+
+      <x-field name="name" label="Name" icon="user"
+        :value="form.old('name', user?.name)" :error="form.error('name')" />
+      <x-field name="email" label="Email" type="email" icon="envelope"
+        :value="form.old('email', user?.email)" :error="form.error('email')" />
+      <x-field name="password" label="Password" type="password" icon="lock" autocomplete="new-password"
+        :help="user ? 'Leave blank to keep the current password.' : 'At least 8 characters.'"
+        :error="form.error('password')" />
+
+      <div class="field">
+        <label class="label">Roles</label>
+        <div class="control">
+          @foreach(roles as role)
+            <label class="checkbox mr-4">
+              <input type="checkbox" name="roles" value="{{ role.id }}" @if(checkedRoles.includes(role.id)) checked @endif>
+              {{ role.name }}
+            </label>
+          @endforeach
+        </div>
+        @if(form.error('roles'))<p class="help is-danger">{{ form.error('roles') }}</p>@endif
+      </div>
+
+      <div class="field">
+        <label class="checkbox">
+          <input type="checkbox" name="is_active" @if(isActive) checked @endif>
+          Active (inactive users can't log in)
+        </label>
+        @if(form.error('is_active'))<p class="help is-danger">{{ form.error('is_active') }}</p>@endif
+      </div>
+
+      <div class="buttons mt-5">
+        <button class="button is-primary">{{ user ? 'Save changes' : 'Create user' }}</button>
+        <a href="/users" class="button is-light">Cancel</a>
+      </div>
+    </form>
+  </div>
+@endsection

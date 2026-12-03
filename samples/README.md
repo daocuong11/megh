@@ -7,6 +7,7 @@ scaffolded with `megh new`, with its own `package.json`, tests and README.
 |---|---|
 | [`todo-api`](./todo-api) | Controllers, services, DTO validation (body and query string), pagination, OpenAPI docs, unit and e2e tests. No database. |
 | [`inertia-vue`](./inertia-vue) | An Inertia.js single-page app with Vue: `Results.Inertia()` pages, shared props, client-side navigation, form validation errors through the session, flash messages, partial reloads and asset versioning. |
+| [`admin-dashboard`](./admin-dashboard) | Server-rendered views (Bulma, light and dark), sessions, sign-up and login, roles and permissions with `@Authorized` and gates, managing users, roles and permissions, forms with validation errors and method override. Megh ORM on SQLite. |
 | [`blog-orm`](./blog-orm) | The Megh ORM on SQLite: migrations, models generated from them with `megh make:model`, relations, eager loading, `whereHas`, `withCount`, scopes, offset and cursor pagination, aggregates, soft deletes, transactions, seeding. |
 
 ## Running a sample

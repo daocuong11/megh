@@ -1,5 +1,5 @@
 import {
-  ApiController,
+  Controller,
   Body,
   Delete,
   Get,
@@ -12,7 +12,7 @@ import {
 import { CreateContactDto } from '../dtos/contact.dto';
 import { ContactService } from '../services/contact.service';
 
-@ApiController('/')
+@Controller('/')
 export class ContactsController {
   constructor(private readonly contacts: ContactService) {}
 

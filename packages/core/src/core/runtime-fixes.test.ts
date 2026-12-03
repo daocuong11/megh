@@ -5,7 +5,7 @@ import os from "os";
 import path from "path";
 import { Readable } from "stream";
 import { MeghApplication } from "./application";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { All, Get, HttpCode, Post } from "../http/route-methods";
 import { UploadFile } from "../http/multipart";
 import { Results } from "../http/results";
@@ -15,7 +15,7 @@ import { resolveSourceDir } from "../common/utils/path-utils";
 
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 
-@ApiController("/status")
+@Controller("/status")
 class StatusController {
   @Post("/decorated")
   @HttpCode(201)
@@ -63,7 +63,7 @@ class StatusController {
   }
 }
 
-@ApiController("/uploads")
+@Controller("/uploads")
 class UploadController {
   @Post("/")
   upload(@UploadFile("doc") file: any) {
@@ -73,7 +73,7 @@ class UploadController {
 
 // Two controller classes with the same name used to share cached metadata.
 function makeNamedController(prefix: string, value: string) {
-  @ApiController(prefix)
+  @Controller(prefix)
   class SameNameController {
     @Get("/")
     get() {

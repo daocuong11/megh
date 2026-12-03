@@ -1,0 +1,77 @@
+{{-- Create (role is null) and edit share this form. --}}
+@extends('layouts.app')
+
+@section('title', role ? 'Edit ' + role.name : 'New role')
+
+@section('content')
+  @js
+    // After a failed submit, show what was ticked then; otherwise what the role grants.
+    const submitted = form.old('name', null) !== null;
+    const ticked = submitted ? [].concat(form.old('permissions', [])).map(Number) : granted;
+    const isSuper = role && role.slug === superRole;
+  @endjs
+
+  <nav class="breadcrumb" aria-label="breadcrumbs">
+    <ul>
+      <li><a href="/roles">Roles</a></li>
+      <li class="is-active"><a aria-current="page">{{ role ? role.name : 'New role' }}</a></li>
+    </ul>
+  </nav>
+
+  <div class="box" style="max-width: 860px">
+    <h1 class="page-title mb-4">{{ role ? 'Edit role' : 'New role' }}</h1>
+
+    <form method="post" action="{{ role ? '/roles/' + role.id : '/roles' }}">
+      @if(role)
+        @method('PUT')
+      @endif
+
+      <x-field name="name" label="Name" icon="tag"
+        :value="form.old('name', role?.name)" :error="form.error('name')" />
+      <x-field name="slug" label="Slug" icon="code" placeholder="e.g. support"
+        help="Lowercase, e.g. support. Prefer checking permissions in code over role slugs."
+        :value="form.old('slug', role?.slug)" :error="form.error('slug')" />
+
+      <div class="field">
+        <label class="label" for="description">Description</label>
+        <div class="control">
+          <textarea class="textarea {{ form.invalid('description') }}" id="description" name="description" rows="3">{{ form.old('description', role?.description ?? '') }}</textarea>
+        </div>
+        @if(form.error('description'))<p class="help is-danger">{{ form.error('description') }}</p>@endif
+      </div>
+
+      <div class="field">
+        <label class="label">Permissions</label>
+        @if(isSuper)
+          <div class="notification is-success mb-3">Administrators have every permission, including ones added later.</div>
+        @endif
+        @if(permissions.length === 0)
+          <p class="muted">No permissions yet. <a href="/permissions/create">Add one</a>.</p>
+        @endif
+        <div class="permission-grid">
+          @foreach(groupPermissions(permissions) as entry)
+            <div class="permission-group">
+              <p class="permission-group-title">{{ entry[0] }}</p>
+              @foreach(entry[1] as permission)
+                <label class="checkbox permission-option">
+                  <input type="checkbox" name="permissions" value="{{ permission.id }}"
+                    @if(isSuper || ticked.includes(permission.id)) checked @endif
+                    @if(isSuper) disabled @endif>
+                  <span>
+                    <span class="permission-name">{{ permission.name }}</span>
+                    <code class="permission-slug">{{ permission.slug }}</code>
+                  </span>
+                </label>
+              @endforeach
+            </div>
+          @endforeach
+        </div>
+      </div>
+
+      <div class="buttons mt-5">
+        <button class="button is-primary">{{ role ? 'Save changes' : 'Create role' }}</button>
+        <a href="/roles" class="button is-light">Cancel</a>
+      </div>
+    </form>
+  </div>
+@endsection

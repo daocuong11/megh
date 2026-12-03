@@ -22,11 +22,12 @@ Inertia client and a bundler, as in any Inertia app.
 
 ## Quick start
 
-The CLI creates a working Inertia app with Vite and your choice of framework:
+Inertia support ships in 0.8.0. Until that is released, use the `@next` CLI.
+It creates a working Inertia app with Vite and your choice of framework:
 
 ```sh
-npx @meghjs/cli new myapp --inertia          # Vue (default)
-npx @meghjs/cli new myapp --inertia react    # or svelte
+npx @meghjs/cli@next new myapp --inertia     # Vue (default)
+npx @meghjs/cli@next new myapp --inertia react  # or svelte
 cd myapp
 npm run start:dev                            # also runs Vite, with hot module replacement
 npx megh make:page Users/Show                # frontend/pages/Users/Show.vue

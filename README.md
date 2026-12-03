@@ -62,9 +62,9 @@ and enable decorators in `tsconfig.json`:
 A minimal app:
 
 ```typescript
-import { Megh, ApiController, Get } from "@meghjs/core";
+import { Megh, Controller, Get } from "@meghjs/core";
 
-@ApiController("/")
+@Controller("/")
 class HelloController {
   @Get()
   sayHello() {
@@ -92,7 +92,7 @@ Define routes with decorators, and read params, query, body, headers and the
 current user with parameter decorators.
 
 ```typescript
-@ApiController("/users")
+@Controller("/users")
 class UserController {
   constructor(private readonly users: UserService) {}
 
@@ -332,6 +332,14 @@ await this.mailer.to(user.email).later(60_000, new WelcomeMail(user)); // queued
 
 → [Mail](https://meghjs.github.io/advanced/mail)
 
+#### Notifications
+
+Send one message to users over mail and Socket.IO. A `Notification` picks its
+channels in `via()`; `notifier.send(user, notification)` delivers it, and
+`Notifier.fake()` records sends in tests.
+
+→ [Notifications](https://meghjs.github.io/advanced/notifications)
+
 ### Web
 
 #### OpenAPI
@@ -423,6 +431,15 @@ production. `app.run()` shuts down gracefully on `SIGTERM`.
 → [Health checks](https://meghjs.github.io/advanced/health) ·
 [Security](https://meghjs.github.io/production/security) ·
 [Deployment](https://meghjs.github.io/production/deployment)
+
+#### Tracing & monitoring
+
+`app.useTracing()` creates an OpenTelemetry span per request.
+`app.useMonitor()` plus `npx megh monit` opens a live dashboard with metrics,
+logs, routes, services and health.
+
+→ [Tracing](https://meghjs.github.io/advanced/tracing) ·
+[Monitoring](https://meghjs.github.io/advanced/monitoring)
 
 #### Testing
 

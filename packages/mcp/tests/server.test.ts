@@ -41,7 +41,7 @@ beforeAll(async () => {
   );
   write(
     "src/controllers/user.controller.ts",
-    `@ApiController("/users")
+    `@Controller("/users")
 export class UserController {
   @Get("/")
   list() {}
@@ -146,7 +146,7 @@ describe("project", () => {
       fs.mkdirSync(path.join(dir, "src"));
       fs.writeFileSync(
         path.join(dir, "src", "order.controller.ts"),
-        `@ApiController("/orders")
+        `@Controller("/orders")
 export class OrderController {
   @Get("/:id")
   @Tool({ description: "Look up one order by its ID, with its items." })
@@ -243,7 +243,7 @@ describe("docs", () => {
   it("reads a page and lists the pages", async () => {
     const page = await call("megh_read_doc", { page: "core-concept/controller" });
     expect(page.isError).toBe(false);
-    expect(page.text).toContain("@ApiController");
+    expect(page.text).toContain("@Controller");
 
     const list = JSON.parse((await call("megh_read_doc")).text);
     expect(list.find((p: any) => p.path === "core-concept/controller")?.title).toBe("Controllers");
@@ -260,7 +260,7 @@ describe("docs", () => {
     expect(uris).toContain("megh://project/info");
 
     const doc = await client.readResource({ uri: "megh://docs/core-concept/controller" });
-    expect((doc.contents[0] as { text: string }).text).toContain("@ApiController");
+    expect((doc.contents[0] as { text: string }).text).toContain("@Controller");
 
     const info = await client.readResource({ uri: "megh://project/structure" });
     expect(JSON.parse((info.contents[0] as { text: string }).text).root).toBe(root);

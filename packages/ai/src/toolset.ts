@@ -29,6 +29,12 @@ export interface ToolCallOptions {
   headers?: Record<string, string>;
   /** A person approved this call. Needed for `confirm: true` tools. */
   confirmed?: boolean;
+  /**
+   * Run as this user, for code with no request to forward (a queue job, an
+   * agent run). The route gets it as `request.user` without signing in;
+   * `@Authorized` and the rest of the pipeline still run.
+   */
+  user?: unknown;
 }
 
 export interface ToolResult {
@@ -56,6 +62,8 @@ export interface ToolRuntime {
     query?: Record<string, string | string[]>;
     payload?: unknown;
     headers: Record<string, string>;
+    /** Set as `request.user` for this request only. */
+    user?: unknown;
   }): Promise<{ statusCode: number; body: string; headers: Record<string, unknown> }>;
   log(entry: Record<string, unknown>, message: string): void;
 }
@@ -155,7 +163,12 @@ export class ToolSet {
     headers["x-megh-tool"] = tool.name;
 
     const started = Date.now();
-    const res = await this.runtime.inject({ ...built, method: tool.method, headers });
+    const res = await this.runtime.inject({
+      ...built,
+      method: tool.method,
+      headers,
+      ...(options.user !== undefined && { user: options.user }),
+    });
     const data = parse(res.body);
     const ok = res.statusCode >= 200 && res.statusCode < 300;
 

@@ -67,6 +67,7 @@ const DEFAULT_DIRS = {
   queue: "queues",
   worker: "workers",
   task: "tasks",
+  agent: "agents",
   class: "classes",
   test: "tests",
 } as const;
@@ -522,7 +523,7 @@ export function makeController(name: string, opts: MakeControllerOptions = {}): 
     spec = () => renderSpec(kind, file, { ClassName: n.className, route });
   }
   if (opts.basePath) {
-    content = content.replace(/@ApiController\s*\(([^)]*)\)/, "@ApiController");
+    content = content.replace(/@Controller\s*\(([^)]*)\)/, "@Controller");
   }
   write(file, content, opts.force, "Controller", projectRoot);
   writeTest(file, spec, opts, projectRoot);
@@ -816,6 +817,65 @@ function envSetsQueueTransport(projectRoot: string): boolean {
 
 // ── Scheduler ────────────────────────────────────────────────────────────────
 
+// ── Agents ───────────────────────────────────────────────────────────────────
+
+export type MakeAgentOptions = MakeBaseOptions & {
+  /** `anthropic` (default) or `openai`. */
+  provider?: string;
+  /** The model ID. Defaults to `claude-sonnet-5-5` for Anthropic; needed for other providers. */
+  model?: string;
+  /** The queue its steps run on. Default `agents`. */
+  queue?: string;
+  /** Tags of the `@Tool` routes it may call, comma-separated. Defaults to the kebab-case name. */
+  tags?: string;
+};
+
+const DEFAULT_AGENT_MODEL = "claude-sonnet-5-5";
+
+/** An agent in src/agents/<name>.agent.ts: `make:agent SupportTriage` writes `SupportTriageAgent`. */
+export function makeAgent(name: string, opts: MakeAgentOptions = {}): string {
+  const projectRoot = requireProjectRoot(opts.cwd ?? process.cwd());
+  const n = resolveName(name, "Agent");
+  const provider = opts.provider ?? "anthropic";
+  if (provider !== "anthropic" && provider !== "openai") {
+    throw new CliError(`Unknown --provider "${provider}". Use anthropic or openai.`);
+  }
+  if (provider !== "anthropic" && !opts.model) {
+    throw new CliError(`Pass the model ID with --model, e.g. --provider ${provider} --model <id>.`);
+  }
+  const model = opts.model ?? DEFAULT_AGENT_MODEL;
+  if (!/^[\w.:/@-]+$/.test(model)) throw new CliError(`Invalid --model "${model}".`);
+  const queueName = queueNameOf(opts.queue ?? "agents", n);
+  const tags = (opts.tags ?? kebabCase(n.base))
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (tags.length === 0 || tags.some((t) => !/^[\w.-]+$/.test(t))) {
+    throw new CliError(`Invalid --tags "${opts.tags}": use letters, digits, ".", "_" and "-", separated by commas.`);
+  }
+
+  const file = path.join(targetDir(projectRoot, "agent", n.dirs, opts.root), `${n.fileBase}.agent.ts`);
+  const vars = {
+    ClassName: n.className,
+    Base: n.base,
+    AgentName: kebabCase(n.base),
+    Provider: provider,
+    ModelId: model,
+    QueueName: queueName,
+    Tag: tags.join("', '"),
+  };
+  write(file, renderStub("agents/agent.stub", vars), opts.force, "Agent", projectRoot);
+  writeTest(file, () => renderSpec("agent", file, { ClassName: n.className }), opts, projectRoot);
+
+  if (!appMentions(projectRoot, n.className)) {
+    log.info(`  Register it in src/app.ts: app.useAgents([${n.className}]).`);
+  }
+  const sdk = provider === "anthropic" ? "@anthropic-ai/sdk" : "openai";
+  const missing = ["@meghjs/ai", sdk].filter((p) => !installedVersion(p, projectRoot));
+  if (missing.length) log.info(`  Install what it needs: npm install ${missing.join(" ")}`);
+  return file;
+}
+
 export type MakeTaskOptions = MakeBaseOptions & {
   /** A cron expression (5 fields, or 6 with seconds first). Defaults to hourly. */
   cron?: string;
@@ -888,6 +948,7 @@ const TEST_KINDS = {
   queue: { kind: "queue", suffix: "queue", command: "make:queue" },
   worker: { kind: "worker", suffix: "worker", command: "make:worker" },
   task: { kind: "task", suffix: "task", command: "make:task" },
+  agent: { kind: "agent", suffix: "agent", command: "make:agent" },
   dto: { kind: "dto", suffix: "dto", command: "make:dto" },
   model: { kind: "model", suffix: "model", command: "make:model" },
   class: { kind: "class", suffix: "", command: "make:class" },
@@ -1030,7 +1091,7 @@ function specForExisting(file: string, kind: TestKind | undefined): string {
   }
 
   if (kind === "controller" && ClassName) {
-    const route = source.match(/@ApiController\(\s*['"`]\/?([^'"`]*)['"`]/)?.[1] ?? "";
+    const route = source.match(/@Controller\(\s*['"`]\/?([^'"`]*)['"`]/)?.[1] ?? "";
     const ctor = source.match(/constructor\(\s*private\s+readonly\s+(\w+)\s*:\s*(\w+)/);
     const paginated = source.match(/Paginated\((\w+)\)/)?.[1];
     const plural = source.match(/List(\w+)Query/)?.[1];

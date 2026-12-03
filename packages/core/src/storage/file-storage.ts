@@ -1,6 +1,6 @@
 import fs, { PathLike } from "fs";
 import path from "path";
-import { Transform } from "stream";
+import { PassThrough, Transform, Writable } from "stream";
 import { pipeline } from "stream/promises";
 import { MultipartFile } from "../http/multipart";
 import { AppService } from "../common/decorators";
@@ -18,6 +18,10 @@ import {
   randomFilename,
   resolveWithin,
 } from "../common/utils/path-utils";
+import { LocalDisk } from "./disks/local-disk";
+import { guessContentType, joinKey, normalizePrefix } from "./keys";
+import { Storage } from "./storage";
+import type { Disk } from "./types";
 
 const log = internalLogger("storage");
 
@@ -56,6 +60,11 @@ export interface UploadPolicy {
 }
 
 export interface SaveOptions extends UploadPolicy {
+  /**
+   * The storage disk to save to, e.g. `"s3"`. See {@link FileStorageOptions.disk}
+   * for the default.
+   */
+  disk?: string;
   /** Overwrite an existing file with the same name. Defaults to `false`. */
   overwrite?: boolean;
   /** Sub-directory of the storage root to save into. */
@@ -77,6 +86,12 @@ export interface SaveOptionsSingle extends SaveOptions {
 export interface FileStorageOptions extends UploadPolicy {
   /** Storage root. Defaults to `<cwd>/public`. */
   baseDir?: string;
+  /**
+   * The storage disk saves go to unless they name one. Left out, saves go to
+   * the default disk when `app.useStorage()` was called and `baseDir` wasn't
+   * set, and to `baseDir` otherwise.
+   */
+  disk?: string;
 }
 
 export interface SavedFileInfo {
@@ -85,6 +100,10 @@ export interface SavedFileInfo {
   size: number;
   uploadPath: string;
   staticPath: string;
+  /** The file's path on its disk (or under `baseDir`), e.g. `avatars/x.png`. */
+  path: string;
+  /** The disk it was saved to; left out when it was saved under `baseDir`. */
+  disk?: string;
 }
 
 const DEFAULT_MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
@@ -93,6 +112,8 @@ const DEFAULT_MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 export class FileStorage implements FileStorageInterface {
   private transformOptions: TransformOptions | null = null;
   private baseDir: string;
+  private baseDirSet = false;
+  private diskName: string | undefined;
   private policy: Required<UploadPolicy> = {
     allowedExtensions: [...DEFAULT_ALLOWED_UPLOAD_EXTENSIONS],
     allowedMimeTypes: null,
@@ -107,8 +128,12 @@ export class FileStorage implements FileStorageInterface {
    * Change the storage root and the default upload policy.
    */
   configure(options: FileStorageOptions): this {
-    const { baseDir, ...policy } = options;
-    if (baseDir) this.baseDir = path.resolve(baseDir);
+    const { baseDir, disk, ...policy } = options;
+    if (baseDir) {
+      this.baseDir = path.resolve(baseDir);
+      this.baseDirSet = true;
+    }
+    if (disk !== undefined) this.diskName = disk;
     for (const [key, value] of Object.entries(policy)) {
       if (value !== undefined) (this.policy as any)[key] = value;
     }
@@ -169,8 +194,12 @@ export class FileStorage implements FileStorageInterface {
     if (!f || f.type !== "file") {
       throw new SystemUseError("Invalid file type");
     }
-    const uploadDir = this.resolveUploadDir(options?.to);
-    return this.saveOne(f, uploadDir, options ?? {}, options?.saveAs);
+    const target = this.onDisk(options?.disk);
+    if (target instanceof FileStorage) {
+      const uploadDir = target.resolveUploadDir(options?.to);
+      return target.saveOne(f, uploadDir, options ?? {}, options?.saveAs);
+    }
+    return this.saveToDisk(target, f, options ?? {}, options?.saveAs);
   }
 
   /**
@@ -184,10 +213,17 @@ export class FileStorage implements FileStorageInterface {
       return [];
     }
 
-    const uploadDir = this.resolveUploadDir(options?.to);
+    const target = this.onDisk(options?.disk);
     const results: SavedFileInfo[] = [];
-    for (const f of files) {
-      results.push(await this.saveOne(f, uploadDir, options ?? {}));
+    if (target instanceof FileStorage) {
+      const uploadDir = target.resolveUploadDir(options?.to);
+      for (const f of files) {
+        results.push(await target.saveOne(f, uploadDir, options ?? {}));
+      }
+    } else {
+      for (const f of files) {
+        results.push(await this.saveToDisk(target, f, options ?? {}));
+      }
     }
     return results;
   }
@@ -331,7 +367,189 @@ export class FileStorage implements FileStorageInterface {
       size,
       uploadPath: "/uploads/" + rel,
       staticPath: "/static/" + rel,
+      path: rel,
+      ...(this.localDiskName ? { disk: this.localDiskName } : {}),
     };
+  }
+
+  /** Set on the scoped copy that saves to a local disk's root. */
+  private localDiskName: string | undefined;
+
+  /**
+   * Where a save goes: a copy of this storage rooted at a local disk's
+   * folder (or this storage itself, for `baseDir`), or another disk.
+   */
+  private onDisk(name: string | undefined): FileStorage | Disk {
+    const diskName = name ?? this.diskName;
+    let disk: Disk;
+    if (diskName !== undefined) {
+      disk = Storage.disk(diskName);
+    } else if (this.baseDirSet || !Storage.isConfigured) {
+      return this;
+    } else {
+      disk = Storage.disk();
+    }
+    if (!(disk instanceof LocalDisk)) return disk;
+    // Same code path as baseDir, so the symlink checks are the same.
+    const scoped = Object.create(this) as FileStorage;
+    scoped.baseDir = disk.root;
+    scoped.localDiskName = disk.name;
+    return scoped;
+  }
+
+  /** Save one file to a disk other than a local one, e.g. S3. */
+  private async saveToDisk(
+    disk: Disk,
+    f: MultipartFile,
+    options: SaveOptions,
+    saveAs?: string,
+  ): Promise<SavedFileInfo> {
+    if (!f || f.type !== "file") {
+      throw new SystemUseError("Invalid file type");
+    }
+    const policy = this.effectivePolicy(options);
+    const transform = options.transform ?? this.transformOptions;
+    const originalFilename = f.filename;
+
+    this.validateFilename(originalFilename);
+    if (saveAs !== undefined) this.validateFilename(saveAs);
+    this.checkPolicy(originalFilename, f.mimetype, policy);
+    if (saveAs !== undefined) this.checkPolicy(saveAs, undefined, policy);
+
+    let dir: string;
+    try {
+      dir = normalizePrefix(options.to);
+    } catch {
+      throw new SystemUseError("Invalid upload directory");
+    }
+
+    const isImage = !!transform && this.isImageFile(originalFilename);
+    const filename = this.targetFilename(
+      originalFilename,
+      options,
+      saveAs,
+      isImage ? transform : null,
+    );
+    const key = joinKey(dir, filename);
+
+    if (!(options.overwrite ?? false) && (await disk.exists(key))) {
+      throw new SystemUseError(`File ${filename} already exists`);
+    }
+
+    const savedFile = f as SavedMultipartFile;
+    let source: NodeJS.ReadableStream;
+    if (f.file) {
+      source = f.file;
+    } else if (savedFile.filepath) {
+      const { size } = await fs.promises.stat(savedFile.filepath);
+      if (size > policy.maxFileSize) {
+        this.removeFileSync(savedFile.filepath);
+        throw new SystemUseError(
+          `File ${originalFilename} exceeds the maximum size`,
+        );
+      }
+      source = fs.createReadStream(savedFile.filepath);
+    } else {
+      throw new SystemUseError("No file stream or filepath available");
+    }
+
+    let size = 0;
+    const limiter = this.sizeLimiter(
+      originalFilename,
+      policy.maxFileSize,
+      (n) => {
+        size = n;
+      },
+    );
+    const body = new PassThrough();
+    try {
+      const put = disk
+        .put(key, body, { contentType: guessContentType(filename) })
+        .catch((err) => {
+          // Stop the upstream pipeline when the disk gives up reading.
+          body.destroy(err);
+          throw err;
+        });
+      const write = isImage
+        ? this.processImage(source, limiter, body, transform!)
+        : pipeline(source, limiter, body);
+      const [written, stored] = await Promise.allSettled([write, put]);
+      // The limit and image errors say more than the disk's "stream closed".
+      if (written.status === "rejected" && isOwnError(written.reason)) {
+        throw written.reason;
+      }
+      if (stored.status === "rejected") throw stored.reason;
+      if (written.status === "rejected") throw written.reason;
+      if ((f.file as { truncated?: boolean } | undefined)?.truncated) {
+        await disk.delete(key).catch(() => {});
+        throw new SystemUseError(
+          `File ${originalFilename} exceeds the maximum size`,
+        );
+      }
+    } catch (err) {
+      body.destroy();
+      if (isOwnError(err)) throw err;
+      log.error(
+        { err, file: originalFilename, disk: disk.name },
+        "Failed to save file",
+      );
+      throw new SystemUseError(`Failed to upload file ${originalFilename}`);
+    } finally {
+      if (savedFile.filepath && !f.file) {
+        this.removeFileSync(savedFile.filepath);
+      }
+    }
+
+    return {
+      filename,
+      originalFilename,
+      size,
+      uploadPath: "/uploads/" + key,
+      staticPath: "/static/" + key,
+      path: key,
+      disk: disk.name,
+    };
+  }
+
+  /** The name a file is saved under. */
+  private targetFilename(
+    originalFilename: string,
+    options: SaveOptions,
+    saveAs: string | undefined,
+    imageTransform: TransformOptions | null,
+  ): string {
+    if (saveAs !== undefined) return saveAs;
+    if (options.preserveFilename) return originalFilename;
+    const ext = imageTransform?.format
+      ? imageTransform.format === "jpeg"
+        ? ".jpg"
+        : "." + imageTransform.format
+      : fileExtension(originalFilename);
+    return randomFilename(ext);
+  }
+
+  /** A pass-through that fails once more than `max` bytes went through. */
+  private sizeLimiter(
+    originalFilename: string,
+    max: number,
+    onSize: (size: number) => void,
+  ): Transform {
+    let size = 0;
+    return new Transform({
+      transform(chunk, _enc, cb) {
+        size += chunk.length;
+        onSize(size);
+        if (size > max) {
+          cb(
+            new SystemUseError(
+              `File ${originalFilename} exceeds the maximum size`,
+            ),
+          );
+        } else {
+          cb(null, chunk);
+        }
+      },
+    });
   }
 
   /**
@@ -340,7 +558,7 @@ export class FileStorage implements FileStorageInterface {
   private async processImage(
     fileStream: NodeJS.ReadableStream,
     limiter: Transform,
-    out: fs.WriteStream,
+    out: Writable,
     options: TransformOptions,
   ): Promise<void> {
     let sharp: any;
@@ -548,4 +766,8 @@ export class FileStorage implements FileStorageInterface {
       throw new SystemUseError("Invalid filename");
     }
   }
+}
+
+function isOwnError(err: unknown): boolean {
+  return err instanceof SystemUseError || err instanceof InternalErrorException;
 }

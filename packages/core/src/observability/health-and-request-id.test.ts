@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Writable } from "stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get } from "../http/route-methods";
 import { AppService } from "../common/decorators";
 import { LoggerService } from "./logger";
@@ -23,7 +23,7 @@ class AuditService {
   }
 }
 
-@ApiController("/rid")
+@Controller("/rid")
 class RequestIdController {
   constructor(private audit: AuditService) {}
 

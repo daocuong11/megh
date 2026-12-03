@@ -1,0 +1,12 @@
+@extends('layouts.guest')
+
+@section('title', title)
+
+@section('content')
+  <div class="has-text-centered">
+    <p class="is-size-1 has-text-weight-bold has-text-link">{{ status }}</p>
+    <h1 class="title is-4">{{ title }}</h1>
+    <p class="mb-5">{{ message }}</p>
+    <a href="/dashboard" class="button is-primary">Back to the dashboard</a>
+  </div>
+@endsection

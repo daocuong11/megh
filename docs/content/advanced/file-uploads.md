@@ -30,9 +30,9 @@ own `limits`. The smaller of this limit and `FileStorage`'s `maxFileSize`
 them. Save them with the injected `FileStorage`:
 
 ```ts [controllers/files.controller.ts]
-import { ApiController, Post, UploadFile, MultipartFile, FileStorage } from '@meghjs/core';
+import { Controller, Post, UploadFile, MultipartFile, FileStorage } from '@meghjs/core';
 
-@ApiController('/files')
+@Controller('/files')
 export class FilesController {
   constructor(private readonly storage: FileStorage) {}
 
@@ -103,6 +103,18 @@ await storage.save(file, {
 
 await storage.saveAll(files, { to: 'gallery' });
 ```
+
+## Saving to S3 and other disks
+
+Pass `disk` to save to a [storage disk](/advanced/storage) instead, such as S3,
+Azure Blob Storage or Google Cloud Storage. The same checks apply:
+
+```ts
+await storage.save(file, { disk: 's3', to: 'avatars' });
+```
+
+The result then has the file's `path` on that disk and the `disk` name. See
+[Uploads to a disk](/advanced/storage#uploads-to-a-disk).
 
 ## Image transforms
 

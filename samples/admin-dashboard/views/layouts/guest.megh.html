@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  @include('partials.head')
+  <title>@yield('title') · {{ appName }}</title>
+</head>
+
+<body>
+  <div class="guest-theme">@include('partials.theme-toggle')</div>
+  <main class="guest">
+    <a href="/" class="guest-logo">
+      <img src="/static/megh-logo.svg" alt="MeghJs">
+      <span class="brand-divider"></span>
+      <strong class="has-text-link">Admin</strong>
+    </a>
+    <div class="guest-below">@include('partials.flash')</div>
+    <div class="box guest-card">
+      @yield('content')
+    </div>
+    @yield('below')
+  </main>
+
+</body>
+
+</html>

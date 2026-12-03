@@ -1,0 +1,115 @@
+@extends('layouts.app')
+
+@section('title', 'Dashboard')
+
+@section('content')
+  <h1 class="page-title">Hello, {{ auth.user.name }}</h1>
+  <p class="page-subtitle">Here's what's happening with your users.</p>
+
+  <div class="columns is-multiline">
+    @foreach([
+      { label: 'Total users', value: stats.total, icon: 'users', href: '/users' },
+      { label: 'Active', value: stats.active, icon: 'user-check', href: '/users' },
+      { label: 'Inactive', value: stats.inactive, icon: 'user-slash', red: true, href: '/users' },
+      { label: 'Roles', value: stats.roles, icon: 'user-shield', href: '/roles' },
+    ] as card)
+      <div class="column is-6-tablet is-3-desktop">
+        <div class="box stat">
+          <span class="stat-icon {{ card.red ? 'is-red' : '' }}"><i class="fas fa-{{ card.icon }}"></i></span>
+          <div>
+            <div class="stat-value">{{ card.value }}</div>
+            <div class="stat-label">{{ card.label }}</div>
+          </div>
+        </div>
+      </div>
+    @endforeach
+  </div>
+
+  <div class="columns is-multiline">
+    <div class="column is-12-tablet is-6-desktop">
+      <div class="box card-tile">
+        <h2>Sign-ups, last 14 days</h2>
+        <div class="bars">
+          @foreach(stats.signups as day)
+            <div class="bar" title="{{ day.label }}: {{ day.count }}">
+              <span class="bar-count">{{ day.count || '' }}</span>
+              <div class="bar-fill" style="height: {{ Math.max(day.percent, 2) }}%"></div>
+              <span class="bar-label">{{ loop.even ? day.label : '' }}</span>
+            </div>
+          @endforeach
+        </div>
+      </div>
+    </div>
+
+    <div class="column is-6-tablet is-3-desktop">
+      <div class="box card-tile">
+        <h2>Users by role</h2>
+        @foreach(stats.perRole as role)
+
+          <div class="mb-3">
+            <div class="is-flex is-justify-content-space-between">
+              <span>{{ role.name }}</span><span class="muted">{{ role.users_count }}</span>
+            </div>
+            <progress class="progress is-small is-brand" value="{{ role.users_count }}"
+              max="{{ Math.max(stats.total, 1) }}"></progress>
+          </div>
+        @endforeach
+        @can('roles.manage')
+          <div class="card-tile-footer"><a href="/roles">Manage roles</a></div>
+        @endcan
+      </div>
+    </div>
+
+    <div class="column is-6-tablet is-3-desktop">
+      <div class="box card-tile">
+        <h2>Your account</h2>
+        <div class="is-flex is-align-items-center mb-3">
+          <span class="avatar mr-3">{{ initials(auth.user.name) }}</span>
+          <div>
+            <div class="has-text-weight-bold">{{ auth.user.name }}</div>
+            <div class="muted is-size-7">{{ auth.user.email }}</div>
+          </div>
+        </div>
+        <div class="tags">
+          @foreach(auth.user.roles as role)<span class="tag is-brand">{{ role.name }}</span>@endforeach
+        </div>
+        <p class="muted is-size-7">Last sign-in: {{ formatDate(auth.user.last_login_at) }}</p>
+        <div class="card-tile-footer"><a href="/profile">Edit your profile</a></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="box card-tile">
+    <h2>Newest users</h2>
+    <div class="table-container">
+      <table class="table is-fullwidth is-hoverable">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Roles</th>
+            <th>Joined</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach(stats.recent as user)
+            <tr>
+              <td>
+                <span class="is-flex is-align-items-center">
+                  <span class="avatar mr-2">{{ initials(user.name) }}</span>{{ user.name }}
+                  @if(loop.first)<span class="tag is-accent ml-2">New</span>@endif
+                </span>
+              </td>
+              <td>{{ user.email }}</td>
+              <td>@foreach(user.roles as role)<span class="tag is-brand mr-1">{{ role.name }}</span>@endforeach</td>
+              <td class="muted">{{ formatDate(user.created_at) }}</td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+    @can('users.view')
+      <div class="card-tile-footer"><a href="/users">See all users</a></div>
+    @endcan
+  </div>
+@endsection

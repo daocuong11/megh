@@ -41,9 +41,9 @@ metadata. **tsx and esbuild don't**, and SWC only does with
 the types yourself:
 
 ```ts
-import { ApiController, Post, Body, inject } from '@meghjs/core';
+import { Controller, Post, Body, inject } from '@meghjs/core';
 
-@ApiController('/users')
+@Controller('/users')
 export class UserController {
   private readonly users = inject(UserService); // instead of a constructor parameter
 

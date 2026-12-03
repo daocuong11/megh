@@ -38,39 +38,6 @@ export function rolesRelation(plan: AuthPlan): string | undefined {
 
 const lines = (...parts: (string | false | undefined)[]) => parts.filter((p): p is string => typeof p === "string").join("\n");
 
-export function renderPassword(): string {
-  return `import { randomBytes, scrypt, timingSafeEqual } from "crypto";
-
-/**
- * Password hashing with scrypt (built into Node.js). Hashes are stored as
- * \`scrypt$<salt>$<hash>\` in hex.
- */
-
-const KEY_LENGTH = 64;
-
-function derive(password: string, salt: Buffer, length: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    scrypt(password, salt, length, (err, key) => (err ? reject(err) : resolve(key)));
-  });
-}
-
-export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16);
-  const hash = await derive(password, salt, KEY_LENGTH);
-  return \`scrypt$\${salt.toString("hex")}$\${hash.toString("hex")}\`;
-}
-
-/** Whether \`password\` matches a hash from hashPassword(), in constant time. */
-export async function verifyPassword(password: string, stored: string | null | undefined): Promise<boolean> {
-  const [scheme, salt, hash] = (stored ?? "").split("$");
-  if (scheme !== "scrypt" || !salt || !hash) return false;
-  const expected = Buffer.from(hash, "hex");
-  const actual = await derive(password, Buffer.from(salt, "hex"), expected.length);
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-`;
-}
-
 export function renderJwt(): string {
   return `import { sign, verify, type SignOptions } from "jsonwebtoken";
 
@@ -401,9 +368,9 @@ export function renderAuthService(plan: AuthPlan, p: Paths): string {
   const jwt = usesJwt(plan);
   const api = usesApiKeys(plan);
   const cols = plan.userColumns;
-  const coreImports = ["AppService", "BadRequestException", "UnauthorizedException", ...(api ? ["NotFoundException"] : [])].sort();
+  const coreImports = ["AppService", "BadRequestException", "Hash", "UnauthorizedException", ...(api ? ["NotFoundException"] : [])].sort();
   const dtos = ["LoginDto", "RegisterDto", ...(api ? ["CreateApiKeyDto"] : [])].sort();
-  const createFields = [cols.has("name") && "name: input.name", "email: input.email", "password: await hashPassword(input.password)"]
+  const createFields = [cols.has("name") && "name: input.name", "email: input.email", "password: await this.hash.make(input.password)"]
     .filter(Boolean)
     .join(", ");
   return lines(
@@ -411,7 +378,6 @@ export function renderAuthService(plan: AuthPlan, p: Paths): string {
     `import { User } from "${p.rel(file, "src/models/user.model.ts")}";`,
     api && `import { ApiKey } from "${p.rel(file, "src/models/api-key.model.ts")}";`,
     `import { ${dtos.join(", ")} } from "${p.rel(file, "src/dtos/auth.dto.ts")}";`,
-    `import { hashPassword, verifyPassword } from "${p.rel(file, "src/auth/password.ts")}";`,
     jwt && `import { signToken, tokenLifetime } from "${p.rel(file, "src/auth/jwt.ts")}";`,
     api && `import { generateApiKey } from "${p.rel(file, "src/auth/api-keys.ts")}";`,
     usesRoles(plan) && `import { assignRole } from "${p.rel(file, "src/auth/rbac.ts")}";`,
@@ -421,6 +387,8 @@ export function renderAuthService(plan: AuthPlan, p: Paths): string {
     usesRoles(plan) && ``,
     `@AppService`,
     `export class AuthService {`,
+    `  constructor(private readonly hash: Hash) {}`,
+    ``,
     `  async register(input: RegisterDto) {`,
     `    if (await User.findBy("email", input.email)) {`,
     `      throw new BadRequestException("That email is already registered.");`,
@@ -432,11 +400,16 @@ export function renderAuthService(plan: AuthPlan, p: Paths): string {
     ``,
     `  async login(input: LoginDto) {`,
     `    const user = await User.findBy("email", input.email);`,
-    `    const valid = !!user && (await verifyPassword(input.password, user.password));`,
+    `    const valid = !!user && !!user.password && (await this.hash.check(input.password, user.password));`,
     cols.has("is_active")
       ? `    if (!user || !valid || user.is_active === false) throw new UnauthorizedException("Invalid email or password.");`
       : `    if (!user || !valid) throw new UnauthorizedException("Invalid email or password.");`,
-    cols.has("last_login_at") && lines(`    user.last_login_at = new Date();`, `    await user.save();`),
+    `    // Hashes made with older settings (or another driver) are upgraded at sign-in.`,
+    `    const rehash = this.hash.needsRehash(user.password!);`,
+    `    if (rehash) user.password = await this.hash.make(input.password);`,
+    cols.has("last_login_at")
+      ? lines(`    user.last_login_at = new Date();`, `    await user.save();`)
+      : `    if (rehash) await user.save();`,
     `    return this.issue(user);`,
     `  }`,
     ``,
@@ -490,7 +463,7 @@ export function renderAuthService(plan: AuthPlan, p: Paths): string {
 export function renderAuthController(plan: AuthPlan, p: Paths): string {
   const file = "src/controllers/auth.controller.ts";
   const api = usesApiKeys(plan);
-  const core = ["ApiController", "AuthUser", "Authorized", "Body", "Get", "Post", ...(api ? ["Delete", "Param"] : [])].sort();
+  const core = ["Controller", "AuthUser", "Authorized", "Body", "Get", "Post", ...(api ? ["Delete", "Param"] : [])].sort();
   const dtos = ["LoginDto", "RegisterDto", ...(api ? ["CreateApiKeyDto"] : [])].sort();
   return lines(
     `import { ${core.join(", ")}, type Row } from "@meghjs/core";`,
@@ -498,7 +471,7 @@ export function renderAuthController(plan: AuthPlan, p: Paths): string {
     `import type { User } from "${p.rel(file, "src/models/user.model.ts")}";`,
     `import { AuthService } from "${p.rel(file, "src/services/auth.service.ts")}";`,
     ``,
-    `@ApiController("/auth")`,
+    `@Controller("/auth")`,
     `export class AuthController {`,
     `  constructor(private readonly authService: AuthService) {}`,
     ``,

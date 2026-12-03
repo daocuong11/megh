@@ -11,11 +11,11 @@ dependency injection, validation, an ORM and OpenAPI docs, with less
 boilerplate than most structured frameworks.
 
 ```ts [controllers/user.controller.ts]
-import { ApiController, Get, Post, Param, Body } from '@meghjs/core';
+import { Controller, Get, Post, Param, Body } from '@meghjs/core';
 import { UserService } from '../services/user.service';
 import { CreateUserDto } from '../dtos/create-user.dto';
 
-@ApiController('/users')
+@Controller('/users')
 export class UserController {
   constructor(private readonly users: UserService) {}
 
@@ -121,6 +121,8 @@ Megh is in `0.x` and heading to 1.0. Minor releases can still contain
 breaking changes, each with an upgrade guide. See the
 [versioning policy](/reference/versioning) and
 [upcoming changes](/getting-started/upgrading-next).
+
+> **On 0.7.x?** See [Upgrading to 0.8](/getting-started/upgrading-0.8).
 
 > **On 0.5.x?** See [Upgrading to 0.6](/getting-started/upgrading-0.6).
 

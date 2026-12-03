@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, test } from "vitest";
 import { Container, Injectable } from "../di";
 import { MeghApplication } from "../core/application";
 import { MeghTest } from "../core/testing";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get } from "../http/route-methods";
 import { AuthUser } from "../http/params";
 import { MeghAuthentication } from "./authentication";
@@ -19,7 +19,7 @@ class HeaderAuthentication extends MeghAuthentication<User> {
   }
 }
 
-@ApiController("me")
+@Controller("me")
 class MeController {
   @Get()
   whoami(@AuthUser() user: User) {

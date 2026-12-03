@@ -21,7 +21,6 @@ import {
   renderAuthorization,
   renderAuthService,
   renderJwt,
-  renderPassword,
   renderRbac,
   renderRolesSeeder,
   usesApiKeys,
@@ -397,7 +396,6 @@ async function generate(projectRoot: string, choice: AuthChoice, opts: AuthOptio
 
   const files: Record<string, (plan: AuthPlan) => string> = {};
   if (choice.strategy) {
-    files["src/auth/password.ts"] = renderPassword;
     if (usesJwt(choice)) files["src/auth/jwt.ts"] = renderJwt;
     if (usesApiKeys(choice)) files["src/auth/api-keys.ts"] = renderApiKeys;
     files["src/auth/authentication.ts"] = (p) => renderAuthentication(p, paths);

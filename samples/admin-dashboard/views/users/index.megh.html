@@ -1,0 +1,101 @@
+@extends('layouts.app')
+
+@section('title', 'Users')
+
+@section('content')
+  <div class="level">
+    <div class="level-left">
+      <div>
+        <h1 class="page-title">Users</h1>
+        <p class="page-subtitle">{{ page.meta.total }} {{ page.meta.total === 1 ? 'user' : 'users' }}</p>
+      </div>
+    </div>
+    <div class="level-right">
+      @can('users.create')
+        <a href="/users/create" class="button is-primary">
+          <span class="icon"><i class="fas fa-plus"></i></span><span>New user</span>
+        </a>
+      @endcan
+    </div>
+  </div>
+
+  <form method="get" action="/users" class="box">
+    <div class="field has-addons">
+      <div class="control is-expanded has-icons-left">
+        <input class="input" type="search" name="q" value="{{ filters.q }}" placeholder="Search by name or email">
+        <span class="icon is-left"><i class="fas fa-magnifying-glass"></i></span>
+      </div>
+      <div class="control">
+        <div class="select">
+          <select name="role">
+            <option value="">All roles</option>
+            @foreach(roles as role)
+              <option value="{{ role.slug }}" @if(filters.role === role.slug) selected @endif>{{ role.name }}</option>
+            @endforeach
+          </select>
+        </div>
+      </div>
+      <div class="control"><button class="button is-primary">Filter</button></div>
+      @if(filters.q || filters.role)
+        <div class="control"><a href="/users" class="button">Clear</a></div>
+      @endif
+    </div>
+  </form>
+
+  <div class="box">
+    <div class="table-container">
+      <table class="table is-fullwidth is-hoverable">
+        <thead>
+          <tr><th>Name</th><th>Email</th><th>Roles</th><th>Status</th><th>Last sign-in</th><th></th></tr>
+        </thead>
+        <tbody>
+          @foreach(page.data as user)
+            <tr>
+              <td>
+                <span class="is-flex is-align-items-center">
+                  <span class="avatar mr-2">{{ initials(user.name) }}</span>{{ user.name }}
+                </span>
+              </td>
+              <td>{{ user.email }}</td>
+              <td>
+                @foreach(user.roles as role)
+                  <span class="tag {{ role.slug === 'admin' ? 'is-accent' : 'is-brand' }} mr-1">{{ role.name }}</span>
+                @endforeach
+              </td>
+              <td>
+                @if(user.is_active)
+                  <span class="has-text-success has-text-weight-bold">Active</span>
+                @else
+                  <span class="has-text-danger has-text-weight-bold">Inactive</span>
+                @endif
+              </td>
+              <td class="muted">{{ formatDate(user.last_login_at) }}</td>
+              <td>
+                @can('users.update')
+                  <div class="buttons is-right is-flex-wrap-nowrap">
+                    <a href="/users/{{ user.id }}/edit" class="button is-small">Edit</a>
+                    @can('delete-user', user)
+                      <form method="post" action="/users/{{ user.id }}"
+                        data-confirm="Delete {{ user.name }}? This cannot be undone.">
+                        @method('DELETE')
+                        <button class="button is-small is-danger is-light" aria-label="Delete {{ user.name }}">
+                          <i class="fas fa-trash"></i>
+                        </button>
+                      </form>
+                    @endcan
+                  </div>
+                @endcan
+              </td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+
+    @if(page.data.length === 0)
+      <p class="has-text-centered muted py-5">No users match.</p>
+    @endif
+
+    @include('partials.pagination', { meta: page.meta, query: filters })
+  </div>
+@endsection

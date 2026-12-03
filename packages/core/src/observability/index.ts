@@ -12,3 +12,13 @@ export type {
   RequestContextInit,
 } from "./request-context";
 export * from "./health";
+export { registerTracing } from "./tracing";
+export type { TracingOptions } from "./tracing";
+export { Monitor } from "./monitor";
+export type {
+  MonitorOptions,
+  MonitorSample,
+  MonitorLog,
+  MonitorService,
+  MonitorRoute,
+} from "./monitor";

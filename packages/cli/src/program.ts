@@ -1,10 +1,13 @@
 import { Command, CommanderError, InvalidArgumentError } from "commander";
 import { build } from "./commands/build";
 import { doctor } from "./commands/doctor";
+import { makeHash } from "./commands/hash";
+import { monit } from "./commands/monit";
 import { createApplication, DATABASES, FEATURES, PACKAGE_MANAGERS } from "./commands/new";
 import { routeList } from "./commands/route-list";
 import { serve } from "./commands/serve";
 import { start } from "./commands/start";
+import { selfUpdate } from "./commands/self-update";
 import { CliError } from "./errors";
 import { dbSeed, migrate, migrateRefresh, migrateReset, migrateRollback, migrateStatus } from "./commands/migrate";
 import { messagingFailedAct, messagingFailedList } from "./commands/messaging";
@@ -18,6 +21,7 @@ import {
   makeMail,
   makeQueue,
   makeTask,
+  makeAgent,
   makeWorker,
   makeMiddleware,
   makeMigration,
@@ -55,6 +59,8 @@ export type RunOptions = {
    * in a terminal; otherwise the changes are kept.
    */
   confirm?: (message: string) => Promise<boolean>;
+  /** Input for commands that read stdin, e.g. `make:hash`. Defaults to `process.stdin`. */
+  stdin?: NodeJS.ReadableStream & { isTTY?: boolean };
 };
 
 /**
@@ -200,8 +206,41 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     });
 
   sub("doctor", "Check Node.js, @meghjs/core, reflect-metadata and decorator settings")
-    .action(() => {
-      exitCode = doctor(cwd());
+    .action(async () => {
+      exitCode = await doctor(cwd());
+    });
+
+  sub("upgrade", "Move the project to a new Megh version: bump the packages, run the codemods, list manual steps")
+    .argument("[version]", "Version to upgrade to (default: the latest release)")
+    .option("--tag <tag>", "npm dist-tag to upgrade to: latest or next")
+    .option("--dry-run", "Show the changes and the install commands without keeping or running them")
+    .option("-f, --force", "Run even with uncommitted changes (or outside git)")
+    .option("--from <version>", "Run the codemods as if the project were on this version (to re-run them)")
+    .option("-y, --yes", "Don't ask before starting")
+    .addHelpText(
+      "after",
+      "\nExamples:\n  megh upgrade\n  megh upgrade 0.8.0 --dry-run\n  megh upgrade --tag next\n\n" +
+        "Commit your work first: the upgrade refuses uncommitted changes, so you can review it as one diff.",
+    )
+    .action(async (version: string | undefined, o) => {
+      // Loaded on demand: the codemods pull in ts-morph, which is large.
+      const { upgrade } = await import("./commands/upgrade");
+      exitCode = await upgrade({
+        cwd: cwd(),
+        version,
+        tag: o.tag,
+        from: o.from,
+        dryRun: o.dryRun,
+        force: o.force,
+        yes: o.yes,
+        confirm: run.confirm,
+      });
+    });
+
+  sub("self-update", "Update the globally installed megh CLI")
+    .option("--tag <tag>", "npm dist-tag: latest (default) or next")
+    .action(async (o) => {
+      exitCode = await selfUpdate({ tag: o.tag });
     });
 
   sub("make:agents", "Write AGENTS.md (and a CLAUDE.md that imports it) with this project's commands and Megh's rules for coding agents")
@@ -210,12 +249,60 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
       makeAgents({ cwd: cwd(), force: o.force });
     });
 
+  sub("make:hash", "Print a value's hash (e.g. a password for a seeder), or check a value against a hash")
+    .argument("[value]", "The value to hash; `-` or none to read it from stdin")
+    .option("--scrypt", "Hash with scrypt")
+    .option("--bcrypt", "Hash with bcrypt (needs bcrypt or bcryptjs)")
+    .option("--argon2", "Hash with argon2id (needs argon2)")
+    .option("--rounds <n>", "bcrypt cost (4-31), or argon2 iterations", parseInteger)
+    .option("--verify <hash>", "Print `match` or `no match` (exit code 0 or 1) instead of hashing")
+    .addHelpText(
+      "after",
+      [
+        "",
+        "Without a driver flag, uses the driver in src/config/hashing.config.ts or",
+        "app.useHashing({ ... }) when it's written there as a literal, else scrypt. Hashing",
+        "goes through the project's @meghjs/core, so the result is what the app would make;",
+        "outside a project only scrypt is available.",
+        "",
+        "A value on the command line ends up in your shell history. Pipe it in instead:",
+        "  megh make:hash < password.txt",
+        "  megh make:hash --verify '$2b$12$...' < password.txt",
+      ].join("\n"),
+    )
+    .action(async (value: string | undefined, o) => {
+      exitCode = await makeHash({ cwd: cwd(), value, stdin: run.stdin, ...o });
+    });
+
+  sub("monit", "Open a live dashboard for a running app: metrics, logs, routes, services and health")
+    .option("--url <url>", "The app's address (default: MEGH_MONITOR_URL, then http://localhost:$PORT or 4000)")
+    .option("-p, --port <port>", "Port for the dashboard", parseInteger, 4545)
+    .option("--host <host>", "Interface the dashboard listens on", "127.0.0.1")
+    .option("--token <token>", "The app's monitor token (default: MEGH_MONITOR_TOKEN)")
+    .option("--path <path>", "The app's monitor path", "/_megh/monitor")
+    .option("-o, --open", "Open the dashboard in the browser")
+    .addHelpText(
+      "after",
+      [
+        "",
+        "The app must call app.useMonitor(). Without a token it only answers requests",
+        "from its own machine; set MEGH_MONITOR_TOKEN in both the app and here to watch",
+        "a remote app. Runs until Ctrl+C.",
+        "",
+        "  megh monit --open",
+        "  MEGH_MONITOR_TOKEN=... megh monit --url https://api.example.com",
+      ].join("\n"),
+    )
+    .action(async (o) => {
+      await monit({ url: o.url, port: o.port, host: o.host, token: o.token, path: o.path, open: o.open });
+    });
+
   sub("route:list", "List the app's routes")
     .alias("routes")
     .option("--json", "Print JSON")
     .option(
       "--static",
-      "Scan @ApiController/@Get/@Post/... decorators in src/**/*.controller.ts instead of loading the code",
+      "Scan @Controller/@Get/@Post/... decorators in src/**/*.controller.ts instead of loading the code",
     )
     .addHelpText(
       "after",
@@ -443,7 +530,7 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     .option("--orm", "With -m, back the service with Megh ORM (the default)")
     .option("--typeorm", "With -m, back the service with a TypeORM repository and entity")
     .option("--root <dir>", "Folder under src/ to write to (also -rt)")
-    .option("--base-path", "Use @ApiController without a path prefix")
+    .option("--base-path", "Use @Controller without a path prefix")
     .action(async (name: string, o) => {
       await review(o, () => makeController(name, { cwd: cwd(), ...o }));
     });
@@ -509,6 +596,16 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     .option("--root <dir>", "Folder under src/ to write to (also -rt)")
     .action((name: string, o) => {
       makeTask(name, { cwd: cwd(), ...o });
+    });
+
+  make("make:agent", ["m:agent"], "Create an @Agent (an LLM agent run on a queue) in src/agents/<name>.agent.ts")
+    .option("-p, --provider <provider>", "Model provider: anthropic (default) or openai")
+    .option("-m, --model <id>", "Model ID (default for anthropic: claude-sonnet-5-5)")
+    .option("-q, --queue <name>", "Queue its steps run on (default: agents)")
+    .option("-t, --tags <tags>", "Tags of the @Tool routes it may call, comma-separated (default: kebab-case name)")
+    .option("--root <dir>", "Folder under src/ to write to (also -rt)")
+    .action((name: string, o) => {
+      makeAgent(name, { cwd: cwd(), ...o });
     });
 
   make("make:view", ["m:v"], "Create a view in views/<name>.megh.html (pages.about or pages/about)", false)
@@ -604,9 +701,10 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
       [
         "",
         "Writes the users table (and roles, user_roles or users.role_id, permissions, api_keys",
-        "as chosen) as migrations and models; src/auth/ (password hashing, JWT or API-key helpers,",
-        "AppAuthentication, AppAuthorization, rbac.ts); an AuthService, DTOs and an AuthController",
-        "(POST /auth/register, POST /auth/login, GET /auth/me, /auth/api-keys); a roles seeder;",
+        "as chosen) as migrations and models; src/auth/ (JWT or API-key helpers, AppAuthentication,",
+        "AppAuthorization, rbac.ts); an AuthService (passwords hashed with Hash from @meghjs/core),",
+        "DTOs and an AuthController (POST /auth/register, POST /auth/login, GET /auth/me,",
+        "/auth/api-keys); a roles seeder;",
         "and registers them in src/app.ts. An existing users table gets the missing columns.",
       ].join("\n"),
     )

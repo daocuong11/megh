@@ -113,7 +113,7 @@ describe("make:resource from a migration", () => {
     expect(service).toContain("await user.delete();");
 
     const ctrl = read("src", "controllers", "user.controller.ts");
-    expect(ctrl).toContain("@ApiController('/users')");
+    expect(ctrl).toContain("@Controller('/users')");
     expect(ctrl).toContain("index(@Query() query: ListUsersQuery)");
     expect(ctrl).toContain("create(@Body() body: CreateUserDto)");
     expect(ctrl).toContain(
@@ -152,7 +152,7 @@ describe("make:resource from a migration", () => {
     makeResource("admin/Category", { cwd: tmp });
     // The module folder comes first: src/admin/{models,services,controllers,dtos}/.
     const ctrl = read("src", "admin", "controllers", "category.controller.ts");
-    expect(ctrl).toContain("@ApiController('/admin/categories')");
+    expect(ctrl).toContain("@Controller('/admin/categories')");
     expect(ctrl).toContain("from '../dtos/category.dto'");
     expect(ctrl).toContain("from '../services/category.service'");
     expect(read("src", "admin", "dtos", "category.dto.ts")).toContain("class ListCategoriesQuery");
@@ -285,7 +285,7 @@ export class Order {
     );
     makeResource("order", { cwd: tmp });
     expect(read("src", "services", "order.service.ts")).toContain("@InjectRepository(Order)");
-    expect(read("src", "controllers", "order.controller.ts")).toContain("@ApiController('/orders')");
+    expect(read("src", "controllers", "order.controller.ts")).toContain("@Controller('/orders')");
     expect(exists("src", "dtos")).toBe(false);
   });
 });

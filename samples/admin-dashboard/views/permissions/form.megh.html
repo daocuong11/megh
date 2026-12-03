@@ -1,0 +1,49 @@
+{{-- Create (permission is null) and edit share this form. --}}
+@extends('layouts.app')
+
+@section('title', permission ? 'Edit ' + permission.name : 'New permission')
+
+@section('content')
+  <nav class="breadcrumb" aria-label="breadcrumbs">
+    <ul>
+      <li><a href="/permissions">Permissions</a></li>
+      <li class="is-active"><a aria-current="page">{{ permission ? permission.name : 'New permission' }}</a></li>
+    </ul>
+  </nav>
+
+  <div class="box" style="max-width: 640px">
+    <h1 class="page-title mb-4">{{ permission ? 'Edit permission' : 'New permission' }}</h1>
+
+    @if(isSystem)
+      <div class="notification is-success">
+        The app checks this permission by its slug, so only the name and description can change.
+      </div>
+    @endif
+
+    <form method="post" action="{{ permission ? '/permissions/' + permission.id : '/permissions' }}">
+      @if(permission)
+        @method('PUT')
+      @endif
+
+      <x-field name="name" label="Name" icon="tag" placeholder="e.g. Export reports"
+        :value="form.old('name', permission?.name)" :error="form.error('name')" />
+      <x-field name="slug" label="Slug" icon="code" placeholder="e.g. reports.export"
+        help="The part before the dot groups it. Routes and views check it by this slug."
+        :value="form.old('slug', permission?.slug)" :error="form.error('slug')" />
+
+      <div class="field">
+        <label class="label" for="description">Description</label>
+        <div class="control">
+          <textarea class="textarea {{ form.invalid('description') }}" id="description" name="description"
+            rows="3">{{ form.old('description', permission?.description ?? '') }}</textarea>
+        </div>
+        @if(form.error('description'))<p class="help is-danger">{{ form.error('description') }}</p>@endif
+      </div>
+
+      <div class="buttons mt-5">
+        <button class="button is-primary">{{ permission ? 'Save changes' : 'Create permission' }}</button>
+        <a href="/permissions" class="button is-light">Cancel</a>
+      </div>
+    </form>
+  </div>
+@endsection

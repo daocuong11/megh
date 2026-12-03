@@ -15,8 +15,8 @@ Use matching versions:
 
 ```json [package.json]
 {
-  "dependencies": { "@meghjs/core": "0.7.3" },
-  "devDependencies": { "@meghjs/cli": "0.7.3" }
+  "dependencies": { "@meghjs/core": "0.8.0" },
+  "devDependencies": { "@meghjs/cli": "0.8.0" }
 }
 ```
 
@@ -36,8 +36,8 @@ New features ship in patch releases, so a minor release before 1.0 means
 something can break: read its upgrade guide first. 0.7.0 is the last minor
 before 1.0; see [Upgrading to 0.7](/getting-started/upgrading-0.7).
 
-Pin an exact version or use a tilde range (`~0.7.3`) so `npm install` never
-picks up a new minor on its own. A caret range (`^0.7.3`) on a `0.x` version
+Pin an exact version or use a tilde range (`~0.8.0`) so `npm install` never
+picks up a new minor on its own. A caret range (`^0.8.0`) on a `0.x` version
 already behaves like a tilde range.
 
 Fixes go into the latest release only.

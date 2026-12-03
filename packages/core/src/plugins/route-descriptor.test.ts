@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Body, Param, Query } from "../http/params";
 import { Get, Post } from "../http/route-methods";
 import { IsNotEmpty, IsString } from "../validator";
@@ -14,7 +14,7 @@ class NoteDto {
   text!: string;
 }
 
-@ApiController("/notes")
+@Controller("/notes")
 class NoteController {
   @Get("/:id")
   find(@Param("id") id: string, @Query("q", { required: false }) q?: string) {

@@ -15,16 +15,24 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
-    text: 'Fundamentals',
+    text: 'The Basics',
     items: [
       { text: 'Controllers', link: '/core-concept/controller' },
-      { text: 'Dependency Injection', link: '/core-concept/dependency-injection' },
-      { text: 'Configuration', link: '/core-concept/configuration' },
       { text: 'Middleware', link: '/core-concept/middleware' },
       { text: 'Validation', link: '/core-concept/validation' },
       { text: 'Error Handling', link: '/core-concept/error-handling' },
-      { text: 'Authentication', link: '/core-concept/authentication' },
+      { text: 'Configuration', link: '/core-concept/configuration' },
+      { text: 'Dependency Injection', link: '/core-concept/dependency-injection' },
       { text: 'Request Context', link: '/core-concept/request-context' },
+    ],
+  },
+  {
+    text: 'Security',
+    items: [
+      { text: 'Authentication', link: '/core-concept/authentication' },
+      { text: 'Sessions', link: '/advanced/sessions' },
+      { text: 'Hashing', link: '/core-concept/hashing' },
+      { text: 'Security Hardening', link: '/production/security' },
     ],
   },
   {
@@ -41,55 +49,56 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
-    text: 'Techniques',
+    text: 'Frontend',
+    items: [
+      { text: 'Views', link: '/advanced/views' },
+      { text: 'Vite', link: '/advanced/vite' },
+      { text: 'Inertia.js', link: '/advanced/inertia' },
+    ],
+  },
+  {
+    text: 'Files and Storage',
+    items: [
+      { text: 'File Uploads', link: '/advanced/file-uploads' },
+      { text: 'Storage', link: '/advanced/storage' },
+    ],
+  },
+  {
+    text: 'Messaging and Background Work',
     items: [
       { text: 'Messaging', link: '/advanced/messaging' },
       { text: 'Events', link: '/advanced/events' },
       { text: 'Queue', link: '/advanced/queue' },
-      { text: 'Mail', link: '/advanced/mail' },
       { text: 'Scheduler', link: '/advanced/scheduler' },
-      { text: 'Caching', link: '/advanced/caching' },
-      { text: 'File Uploads', link: '/advanced/file-uploads' },
-      { text: 'Views', link: '/advanced/views' },
-      { text: 'Vite', link: '/advanced/vite' },
-      { text: 'Inertia.js', link: '/advanced/inertia' },
-      { text: 'Sessions', link: '/advanced/sessions' },
-      { text: 'Logging', link: '/advanced/logging' },
-      { text: 'Health Checks', link: '/advanced/health' },
-      { text: 'Testing', link: '/advanced/testing' },
+      { text: 'Mail', link: '/advanced/mail' },
+      { text: 'Notifications', link: '/advanced/notifications' },
     ],
   },
   {
-    text: 'Integrations',
+    text: 'APIs and Realtime',
     items: [
       { text: 'OpenAPI', link: '/microservices/openapi' },
       { text: 'WebSocket', link: '/microservices/websocket' },
+      { text: 'Caching', link: '/advanced/caching' },
     ],
-  },
-  {
-    text: 'Extending',
-    items: [{ text: 'Plugins', link: '/advanced/plugins' }],
   },
   {
     text: 'AI',
     items: [
-      { text: 'MCP Server', link: '/ai/mcp' },
       { text: 'LLM Tools', link: '/ai/tools' },
+      { text: 'Agents', link: '/ai/agents' },
+      { text: 'MCP Server', link: '/ai/mcp' },
     ],
   },
   {
-    text: 'Production',
+    text: 'Testing and Operations',
     items: [
+      { text: 'Testing', link: '/advanced/testing' },
+      { text: 'Logging', link: '/advanced/logging' },
+      { text: 'Tracing', link: '/advanced/tracing' },
+      { text: 'Monitoring', link: '/advanced/monitoring' },
+      { text: 'Health Checks', link: '/advanced/health' },
       { text: 'Deployment', link: '/production/deployment' },
-      { text: 'Security Hardening', link: '/production/security' },
-    ],
-  },
-  {
-    text: 'Reference',
-    items: [
-      { text: 'API Reference', link: '/reference/api' },
-      { text: 'Versioning Policy', link: '/reference/versioning' },
-      { text: 'FAQ and Troubleshooting', link: '/reference/faq' },
     ],
   },
   {
@@ -112,10 +121,23 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
+    text: 'Extending',
+    items: [{ text: 'Plugins', link: '/advanced/plugins' }],
+  },
+  {
+    text: 'Reference',
+    items: [
+      { text: 'API Reference', link: '/reference/api' },
+      { text: 'Versioning Policy', link: '/reference/versioning' },
+      { text: 'FAQ and Troubleshooting', link: '/reference/faq' },
+    ],
+  },
+  {
     text: 'Upgrade Guides',
     collapsed: true,
     items: [
       { text: 'Upcoming changes', link: '/getting-started/upgrading-next' },
+      { text: 'Upgrading to 0.8', link: '/getting-started/upgrading-0.8' },
       { text: 'Upgrading to 0.7', link: '/getting-started/upgrading-0.7' },
       { text: 'Upgrading to 0.6', link: '/getting-started/upgrading-0.6' },
       { text: 'Upgrading to 0.5.5', link: '/getting-started/upgrading-0.5' },
@@ -173,12 +195,13 @@ export default defineConfigWithTheme<ThemeConfig>({
       { text: 'AI', link: '/ai/mcp', activeMatch: '^/ai/' },
       { text: 'Reference', link: '/reference/api', activeMatch: '^/reference/' },
       {
-        text: 'v0.8.0-next',
+        text: CHANNEL === 'next' ? 'v0.8.1-next' : 'v0.8.0',
         items: [
           CHANNEL === 'next'
             ? { text: 'Docs for the latest release', link: LATEST_URL }
             : { text: 'Docs for the next release (@next)', link: NEXT_URL },
           { text: 'Upcoming changes', link: '/getting-started/upgrading-next' },
+          { text: 'Upgrading to 0.8', link: '/getting-started/upgrading-0.8' },
           { text: 'Upgrading to 0.7', link: '/getting-started/upgrading-0.7' },
           { text: 'Upgrading to 0.6', link: '/getting-started/upgrading-0.6' },
           { text: 'Upgrading to 0.5.5', link: '/getting-started/upgrading-0.5' },
