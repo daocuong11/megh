@@ -76,6 +76,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'MCP Server', link: '/ai/mcp' },
       { text: 'LLM Tools', link: '/ai/tools' },
+      { text: 'Agents', link: '/ai/agents' },
     ],
   },
   {

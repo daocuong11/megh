@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { {ClassName} } from '{import}';
+
+describe('{ClassName}', () => {
+  const agent = new {ClassName}();
+
+  it('turns the input into the first message', () => {
+    expect(agent.prompt({ id: '1' })).toContain('1');
+  });
+
+  // A whole run, with a scripted model instead of a provider:
+  //
+  //   setQueueTransport('memory');
+  //   const model = AgentModel.fake([
+  //     { toolCalls: [{ name: 'order_find', args: { id: '1' } }] },
+  //     { text: 'Done.' },
+  //   ]);
+  //   const run = await agents.start({ClassName}, { id: '1' }, { user });
+  //   await waitForMemoryQueues();
+  //   run.assertStatus('succeeded');
+  //   run.assertToolCalled('order_find', (args) => args.id === '1');
+});

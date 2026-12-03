@@ -1,7 +1,7 @@
 {
   "name": "@meghjs/ai",
   "version": "0.7.3",
-  "description": "Turn Megh routes into LLM tools that run through the normal request pipeline",
+  "description": "Turn Megh routes into LLM tools, and run durable agents on Megh queues",
   "author": "Tareq Hossain",
   "license": "MIT",
   "main": "./dist/index.js",
@@ -52,10 +52,18 @@
   },
   "peerDependencies": {
     "@meghjs/core": "^0.7.3",
-    "@modelcontextprotocol/sdk": ">=1.20.0"
+    "@modelcontextprotocol/sdk": ">=1.20.0",
+    "@anthropic-ai/sdk": ">=0.50.0",
+    "openai": ">=4.0.0"
   },
   "peerDependenciesMeta": {
     "@modelcontextprotocol/sdk": {
+      "optional": true
+    },
+    "@anthropic-ai/sdk": {
+      "optional": true
+    },
+    "openai": {
       "optional": true
     }
   },

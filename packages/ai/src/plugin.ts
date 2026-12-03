@@ -1,9 +1,12 @@
-import { definePlugin, getRouteDescriptor, type RouteDescriptor } from "@meghjs/core";
+import { randomBytes } from "node:crypto";
+import { definePlugin, getRouteDescriptor, requestContext, type RouteDescriptor } from "@meghjs/core";
 import { toDefinition, type ToolDefinition, type ToolFilter } from "./registry";
 import { defaultToolName, getToolOptions } from "./tool";
 import { ToolSet, type ToolRuntime, type ToolsConfig } from "./toolset";
 import { assertMcpOptions, createMcpEndpoint, loadSdk, type McpOptions } from "./mcp";
 import type { IncomingMessage } from "http";
+import { AgentRunner, type AgentsOptions } from "./agents/runner";
+import type { AgentClass } from "./agents/agent";
 
 declare module "@meghjs/core" {
   interface MeghApplication {
@@ -21,10 +24,17 @@ declare module "@meghjs/core" {
      * authentication and authorization. Needs `@modelcontextprotocol/sdk`.
      */
     useMcp(options: McpOptions): this;
+    /**
+     * Register `@Agent` classes and start running their steps on their
+     * queues. Start runs with the injectable `AgentRunner`.
+     */
+    useAgents(agents: AgentClass[], options?: AgentsOptions): this;
   }
 }
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+/** Carries a one-time token for `tools.call(..., { user })`; never trusted on its own. */
+const RUN_AS_HEADER = "x-megh-run-as";
 
 export const aiPlugin = definePlugin({
   name: "@meghjs/ai",
@@ -65,18 +75,45 @@ export const aiPlugin = definePlugin({
       tools.set(name, toDefinition(descriptor, options, name, method, route.url));
     });
 
+    // tools.call(..., { user }): the in-process request carries a random,
+    // single-use token, and this hook turns it into request.user. A token a
+    // client sends from outside matches nothing and is dropped.
+    const runAs = new Map<string, unknown>();
+    ctx.http.addHook("onRequest", (request, _reply, done) => {
+      const token = request.headers[RUN_AS_HEADER];
+      if (token === undefined) return done();
+      delete request.headers[RUN_AS_HEADER];
+      const user = typeof token === "string" ? runAs.get(token) : undefined;
+      if (typeof token === "string") runAs.delete(token);
+      if (user === undefined) return done();
+      (request as { user?: unknown }).user = user;
+      requestContext.run(done, { requestId: String(request.id), user });
+    });
+
     const runtime: ToolRuntime = {
       tools: () => [...tools.values()],
       config: () => config,
       inject: async (opts) => {
-        const res = await ctx.http.inject({
-          method: opts.method as any,
-          url: opts.url,
-          query: opts.query,
-          payload: opts.payload as any,
-          headers: opts.headers,
-        });
-        return { statusCode: res.statusCode, body: res.body, headers: res.headers };
+        const headers = { ...opts.headers };
+        delete headers[RUN_AS_HEADER];
+        let token: string | undefined;
+        if (opts.user !== undefined) {
+          token = randomBytes(24).toString("base64url");
+          runAs.set(token, opts.user);
+          headers[RUN_AS_HEADER] = token;
+        }
+        try {
+          const res = await ctx.http.inject({
+            method: opts.method as any,
+            url: opts.url,
+            query: opts.query,
+            payload: opts.payload as any,
+            headers,
+          });
+          return { statusCode: res.statusCode, body: res.body, headers: res.headers };
+        } finally {
+          if (token) runAs.delete(token);
+        }
       },
       log: (entry, message) => ctx.logger.info(entry, message),
     };
@@ -103,6 +140,15 @@ export const aiPlugin = definePlugin({
       ctx.onClose(() => endpoint.close());
       return ctx.app;
     });
+
+    const agents = new AgentRunner({ tools: all, container: ctx.container, logger: ctx.logger });
+    // Injectable: `constructor(private readonly agents: AgentRunner)`.
+    ctx.container.set(AgentRunner, agents);
+    ctx.extend("useAgents", (list: AgentClass[], options?: AgentsOptions) => {
+      agents.configure(list, options);
+      return ctx.app;
+    });
+    ctx.onClose(() => agents.close());
 
     ctx.extend("useTools", (next: ToolsConfig) => {
       config = { ...config, ...next };

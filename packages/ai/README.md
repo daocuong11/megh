@@ -71,6 +71,33 @@ warnings.
 
 Docs: **https://meghjs.github.io/ai/tools**
 
+## Agents
+
+```sh
+npm install @anthropic-ai/sdk   # or openai
+```
+
+```ts
+@Agent({
+  model: { provider: "anthropic", id: "claude-sonnet-5-5" },
+  system: "You triage support tickets.",
+  tools: { tags: ["orders"] },
+  limits: { steps: 20, tokens: 200_000, duration: "15m" },
+})
+export class SupportTriageAgent extends MeghAgent<{ ticketId: string }> {}
+
+app.useAgents([SupportTriageAgent]);
+
+const run = await agents.start(SupportTriageAgent, { ticketId: "t1" }, { user });
+```
+
+Each step (a model call and its tool calls) is a queue job, saved as it goes,
+so a run survives a crashed worker. Tools run as the user who started the run,
+limits fail the run with the limit's name, and `AgentModel.fake([...])` scripts
+the model in tests. `megh make:agent` writes one.
+
+Docs: **https://meghjs.github.io/ai/agents**
+
 ## License
 
 MIT
