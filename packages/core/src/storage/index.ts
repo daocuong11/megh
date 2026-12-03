@@ -1,1 +1,10 @@
 export * from "./file-storage";
+export * from "./types";
+export { StorageError, FileNotFoundException } from "./errors";
+export { normalizeKey } from "./keys";
+export { Storage, DiskRef, InjectDisk, createDisk } from "./storage";
+export { LocalDisk } from "./disks/local-disk";
+export { S3Disk } from "./disks/s3-disk";
+export { AzureDisk } from "./disks/azure-disk";
+export { GcsDisk } from "./disks/gcs-disk";
+export { FakeDisk, type FakeFile } from "./disks/fake-disk";
