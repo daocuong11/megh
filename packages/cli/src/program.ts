@@ -2,6 +2,7 @@ import { Command, CommanderError, InvalidArgumentError } from "commander";
 import { build } from "./commands/build";
 import { doctor } from "./commands/doctor";
 import { makeHash } from "./commands/hash";
+import { monit } from "./commands/monit";
 import { createApplication, DATABASES, FEATURES, PACKAGE_MANAGERS } from "./commands/new";
 import { routeList } from "./commands/route-list";
 import { serve } from "./commands/serve";
@@ -271,6 +272,29 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     )
     .action(async (value: string | undefined, o) => {
       exitCode = await makeHash({ cwd: cwd(), value, stdin: run.stdin, ...o });
+    });
+
+  sub("monit", "Open a live dashboard for a running app: metrics, logs, routes, services and health")
+    .option("--url <url>", "The app's address (default: MEGH_MONITOR_URL, then http://localhost:$PORT or 4000)")
+    .option("-p, --port <port>", "Port for the dashboard", parseInteger, 4545)
+    .option("--host <host>", "Interface the dashboard listens on", "127.0.0.1")
+    .option("--token <token>", "The app's monitor token (default: MEGH_MONITOR_TOKEN)")
+    .option("--path <path>", "The app's monitor path", "/_megh/monitor")
+    .option("-o, --open", "Open the dashboard in the browser")
+    .addHelpText(
+      "after",
+      [
+        "",
+        "The app must call app.useMonitor(). Without a token it only answers requests",
+        "from its own machine; set MEGH_MONITOR_TOKEN in both the app and here to watch",
+        "a remote app. Runs until Ctrl+C.",
+        "",
+        "  megh monit --open",
+        "  MEGH_MONITOR_TOKEN=... megh monit --url https://api.example.com",
+      ].join("\n"),
+    )
+    .action(async (o) => {
+      await monit({ url: o.url, port: o.port, host: o.host, token: o.token, path: o.path, open: o.open });
     });
 
   sub("route:list", "List the app's routes")

@@ -1,0 +1,36 @@
+{{--
+  A labelled input with its validation message:
+  <x-field name="email" label="Email" type="email" icon="envelope" :value="form.old('email')" :error="form.error('email')" />
+
+  Components only see their props, so the value and error are passed in.
+  Optional props are read with `typeof`, because a prop that wasn't passed
+  isn't defined at all.
+--}}
+@js
+  const inputType = typeof type !== 'undefined' ? type : 'text';
+  const message = typeof error !== 'undefined' ? error : null;
+  const current = typeof value !== 'undefined' && value !== null ? value : '';
+  const iconName = typeof icon !== 'undefined' ? icon : null;
+@endjs
+<div class="field">
+  <label class="label" for="{{ name }}">{{ label }}</label>
+  <div class="control {{ iconName ? 'has-icons-left' : '' }}">
+    <input
+      class="input {{ message ? 'is-danger' : '' }}"
+      id="{{ name }}"
+      name="{{ name }}"
+      type="{{ inputType }}"
+      value="{{ inputType === 'password' ? '' : current }}"
+      @isset(placeholder) placeholder="{{ placeholder }}" @endisset
+      @isset(autocomplete) autocomplete="{{ autocomplete }}" @endisset
+    >
+    @if(iconName)
+      <span class="icon is-small is-left"><i class="fas fa-{{ iconName }}"></i></span>
+    @endif
+  </div>
+  @if(message)
+    <p class="help is-danger">{{ message }}</p>
+  @elseif(typeof help !== 'undefined')
+    <p class="help">{{ help }}</p>
+  @endif
+</div>

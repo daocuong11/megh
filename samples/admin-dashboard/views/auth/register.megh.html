@@ -1,0 +1,24 @@
+@extends('layouts.guest')
+
+@section('title', 'Create account')
+
+@section('content')
+  <h1>Create account</h1>
+
+  <form method="post" action="/register">
+    <x-field name="name" label="Your name" autocomplete="name" placeholder="First and last name"
+      :value="form.old('name')" :error="form.error('name')" />
+    <x-field name="email" label="Email" type="email" autocomplete="email"
+      :value="form.old('email')" :error="form.error('email')" />
+    <x-field name="password" label="Password" type="password" autocomplete="new-password"
+      placeholder="At least 8 characters" help="Passwords must be at least 8 characters."
+      :error="form.error('password')" />
+    <x-field name="password_confirmation" label="Re-enter password" type="password"
+      autocomplete="new-password" :error="form.error('password_confirmation')" />
+
+    <button class="button is-primary is-fullwidth mt-4">Create your account</button>
+  </form>
+
+  <hr>
+  <p class="is-size-7">Already have an account? <a href="/login">Sign in <i class="fas fa-caret-right"></i></a></p>
+@endsection

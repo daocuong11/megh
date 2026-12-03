@@ -1,0 +1,10 @@
+{{-- Messages flashed by the previous request, e.g. session.flash("success", "Saved.") --}}
+@session('success')
+  <div class="notification is-success is-light">{{ value }}</div>
+@endsession
+@session('error')
+  <div class="notification is-danger is-light">{{ value }}</div>
+@endsession
+@session('errors')
+  <div class="notification is-danger is-light">Please fix the highlighted fields.</div>
+@endsession

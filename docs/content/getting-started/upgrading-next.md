@@ -347,6 +347,16 @@ Existing users' hashes are upgraded the next time they sign in if you add the
   argon2id. `app.useHashing({ driver: 'argon2' })` picks the driver, and
   `check()` reads every driver's hashes. `megh make:hash` prints or checks a
   hash from the command line. See [Hashing](/core-concept/hashing).
+- **Notifications.** Extend `Notification`, pick channels in `via()`
+  (`mail`, `broadcast`), and send with `notifier.send(user, notification)`.
+  `Notifier.fake()` records them in tests. See
+  [Notifications](/advanced/notifications).
+- **Tracing.** `app.useTracing()` creates an OpenTelemetry span per request,
+  named after the route and continuing an incoming `traceparent`. Needs
+  `@opentelemetry/api`. See [Tracing](/advanced/tracing).
+- **Monitoring.** `app.useMonitor()` plus `megh monit` opens a live
+  dashboard: metrics charts, a log stream, routes, services and health. See
+  [Monitoring](/advanced/monitoring).
 - **Messaging.** `app.useMessaging()`, or `MEGH_MESSAGING_TRANSPORT` and
   `MEGH_MESSAGING_URL`, picks `memory`, `redis` (Redis Streams) or `rabbitmq`.
   Messages travel as CloudEvents 1.0. See [Messaging](/advanced/messaging).
