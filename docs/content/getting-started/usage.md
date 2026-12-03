@@ -109,15 +109,89 @@ async findOne(@Param('id') id: number) {
 | Result | Status | Body |
 |--------|--------|------|
 | `Results.Ok(x)` | 200 | `{ data: x }` |
-| `Results.Created(x)` | 201 | `{ data: x }` |
+| `Results.Created(x, location?)` | 201 | `{ data: x }`, and `Location` when given |
+| `Results.Accepted(x?)` | 202 | `{ data: x }`, or empty |
 | `Results.NoContent()` | 204 | empty |
-| `Results.NotFound(msg)` | 404 | `{ code, status, message }` |
+| `Results.Json(x, status?)` | 200 or `status` | `x` as it is, no `{ data }` wrapper |
+| `Results.Text(text, status?)` | 200 or `status` | `text/plain` |
+| `Results.Html(html, status?)` | 200 or `status` | `text/html` (for templates, use [`Results.View`](/advanced/views)) |
+| `Results.Status(code)` | `code` | empty |
+| `Results.File(source, options?)` | 200 | a path, Buffer or stream, shown in the browser |
+| `Results.Download(source, filename?)` | 200 | a path, Buffer or stream, downloaded |
 | `Results.OkStream(stream, { contentType, filename })` | 200 | the stream |
+| `Results.Redirect(url, status?)` | 302 (or 301, 303, 307, 308) | empty, `Location: url` |
 | `HttpResponse.Created(x)` | 201 | `{ message, data }` |
 | `HttpResponse.NoContent()` | 204 | empty |
-| `Results.Redirect(url, status?)` | 302 (or 301, 303, 307, 308) | empty, `Location: url` |
 
 A returned result's status wins over `@HttpCode`.
+
+### Returning errors
+
+Throwing an exception (`throw new NotFoundException()`) and returning an error
+result send the same body: `{ code, status: "Error", message }`, plus
+`errors` or `data` when given. Return one when the error is an expected
+outcome, not an exception:
+
+```ts
+@Post('/')
+async register(@Body() dto: RegisterDto) {
+  if (await this.users.exists(dto.email)) {
+    return Results.Conflict('That email is already registered.');
+  }
+  return Results.Created(await this.users.create(dto));
+}
+```
+
+| Result | Status |
+|--------|--------|
+| `Results.BadRequest(message?, errors?)` | 400 |
+| `Results.Unauthorized(message?)` | 401 |
+| `Results.Forbidden(message?)` | 403 |
+| `Results.NotFound(message?)` | 404 |
+| `Results.Conflict(message?)` | 409 |
+| `Results.UnprocessableEntity(message?, errors?)` | 422 |
+| `Results.TooManyRequests(message?, retryAfter?)` | 429, and `Retry-After` in seconds when given |
+| `Results.Error(status, message, data?)` | any 4xx or 5xx |
+
+Each one has a default message, such as `Not Found`.
+
+### Files
+
+`Results.File` shows a file in the browser and `Results.Download` downloads
+it. Both take a path, a Buffer or a stream. The content type comes from the
+file name, and a path that doesn't exist answers 404:
+
+```ts
+@Get('/invoices/:id.pdf')
+async invoice(@Param('id') id: string) {
+  return Results.File(`storage/invoices/${await this.invoices.fileOf(id)}`);
+}
+
+@Get('/export')
+async export() {
+  return Results.Download(await this.reports.csv(), 'export.csv');
+}
+
+@Get('/avatars/:key')
+async avatar(@Param('key') key: string) {
+  const disk = Storage.disk('s3');
+  return Results.File(await disk.getStream(key), { filename: key });
+}
+```
+
+A path is read as it is, so never build one from request input without
+checking it. For files on a [storage disk](/advanced/storage), pass the disk's
+stream as above.
+
+### Headers on a result
+
+Every result takes `.header(name, value)` and `.withHeaders({ ... })`:
+
+```ts
+return Results.Ok(report)
+  .header('Cache-Control', 'no-store')
+  .withHeaders({ 'X-Report-Id': report.id });
+```
 
 ### Redirects and headers
 
