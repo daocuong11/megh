@@ -60,6 +60,8 @@ import { AutoControllerOptions, IResponse } from "./types";
 
 import { CacheManager } from "../observability/cache";
 import { Mailer } from "../mail/mailer";
+import { Hash } from "../hashing/hash";
+import type { HashingConfig } from "../hashing/types";
 import { Messaging } from "../messaging/bus";
 import type { MessagingConfig } from "../messaging/config";
 import {
@@ -399,6 +401,31 @@ export class MeghApplication implements IMeghApplication {
       Mailer.configure(options as MailConfig | undefined);
     }
     this.usesMail = true;
+    return this;
+  }
+
+  /**
+   * Set how `Hash` hashes passwords. Without it, scrypt with OWASP's
+   * settings. `Hash.check()` still reads hashes made by any driver.
+   *
+   *   app.useHashing({ driver: 'argon2' })
+   *   app.useHashing({ driver: 'bcrypt', bcrypt: { rounds: 12 } })
+   *   app.useHashing(HashingSettings) // an @AppConfig class returning HashingConfig
+   *
+   * Throws when the driver name or a setting is invalid.
+   */
+  useHashing(options?: HashingConfig | Constructor<MeghConfig<HashingConfig>>) {
+    if (
+      typeof options === "function" &&
+      options.prototype != null &&
+      typeof options.prototype.config === "function"
+    ) {
+      Hash.configure(
+        GetConfig(options as Constructor<MeghConfig<HashingConfig>>),
+      );
+    } else {
+      Hash.configure(options as HashingConfig | undefined);
+    }
     return this;
   }
 
