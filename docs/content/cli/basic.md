@@ -32,6 +32,7 @@ npm i -g @meghjs/cli
 | `make:queue` | `m:q` | Create a queue with a job handler in `src/queues/` |
 | `make:worker` | `m:w` | Create a worker for a queue in `src/workers/` |
 | `make:task` | `m:task`, `make:scheduler` | Create a scheduled task in `src/tasks/` (`--cron`, `--interval`) |
+| `make:agent` | `m:agent` | Create an `@Agent` in `src/agents/` (`--provider`, `--model`, `--tags`) |
 | `make:dto` | `m:dto` | Create a DTO in `src/dtos/` |
 | `make:class` | `m:cls` | Create a plain class in `src/classes/` |
 | `make:view` | `m:v` | Create a `.megh.html` view (or `-c` component) in `views/` |
@@ -65,7 +66,7 @@ The generators except `make:model` and the database ones (`make:migration`,
 
 | Page | Commands |
 |---|---|
-| [Generators](/cli/generators) | `make:resource`, `make:controller`, `make:service`, `make:model`, `sync:model`, `make:middleware`, `make:config`, `make:mail`, `make:event`, `make:listener`, `make:queue`, `make:worker`, `make:task`, `make:dto`, `make:class`, `make:test` |
+| [Generators](/cli/generators) | `make:resource`, `make:controller`, `make:service`, `make:model`, `sync:model`, `make:middleware`, `make:config`, `make:mail`, `make:event`, `make:listener`, `make:queue`, `make:worker`, `make:task`, `make:agent`, `make:dto`, `make:class`, `make:test` |
 | [Database Commands](/cli/database) | `make:migration`, `make:messaging`, `migrate*`, `make:seeder`, `db:seed`, `make:factory` |
 | [Messaging](/advanced/messaging#retries-and-dead-letters) | `messaging:failed` |
 | [Scaffold](/cli/scaffold/) | `--template`, `--fields`, `scaffold:domain`, `scaffold:auth`, `scaffold:rbac`, `template:list` |

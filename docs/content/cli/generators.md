@@ -491,6 +491,51 @@ export class CleanupTokensTask {
 `app.useScheduler([...])` unless `src/app.ts` already lists the class or scans a
 folder with `useScheduler({ path })`. See [Scheduler](/advanced/scheduler).
 
+## Agents
+
+```sh
+npx megh make:agent SupportTriage                          # Anthropic, claude-sonnet-5-5
+npx megh make:agent Refunds --tags orders,billing          # the @Tool tags it may call
+npx megh make:agent Summary --provider openai --model gpt-5
+```
+
+Writes `src/agents/support-triage.agent.ts`: an `@Agent` class with an input
+type and a `prompt()` method, and a spec next to it unless `--notest`. Needs
+[`@meghjs/ai`](/ai/agents).
+
+```ts [src/agents/support-triage.agent.ts]
+import { Agent, MeghAgent } from '@meghjs/ai';
+
+export type SupportTriageInput = {
+  id: string; // replace with what the agent needs
+};
+
+@Agent({
+  name: 'support-triage',
+  model: { provider: 'anthropic', id: 'claude-sonnet-5-5' },
+  system: 'Describe the job here: what to do, which tools to use first and when to stop.',
+  tools: { tags: ['support-triage'] },
+  limits: { steps: 20, tokens: 200_000, duration: '15m', toolCalls: 50 },
+  queue: 'agents',
+})
+export class SupportTriageAgent extends MeghAgent<SupportTriageInput> {
+  prompt(input: SupportTriageInput) {
+    return `Handle item ${input.id}.`;
+  }
+}
+```
+
+| Option | Meaning |
+|---|---|
+| `--provider`, `-p` | `anthropic` (default) or `openai` |
+| `--model`, `-m` | The model ID. Defaults to `claude-sonnet-5-5` for Anthropic; required for OpenAI |
+| `--tags`, `-t` | Tags of the `@Tool` routes the agent may call, comma-separated. Defaults to the kebab-case name |
+| `--queue`, `-q` | The queue its steps run on (default `agents`) |
+
+The command prints `app.useAgents([...])` unless `src/app.ts` already lists the
+class, and the `npm install` line for `@meghjs/ai` and the provider SDK when
+they're missing. See [Agents](/ai/agents).
+
 ## Config
 
 ```sh

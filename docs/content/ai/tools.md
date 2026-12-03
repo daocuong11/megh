@@ -139,6 +139,16 @@ const result = await this.tools.call("order_find", { id: "42" }, { request: req 
 // { ok: true, status: 200, data: {...}, content: '{"id":"42",...}' }
 ```
 
+Code with no request to forward, such as a queue job, can pass the user
+instead. The route gets it as `request.user` without signing in, and
+`@Authorized` still runs:
+
+```ts
+await this.tools.call("order_find", { id: "42" }, { user });
+```
+
+To let a model call tools in a loop on a queue, see [Agents](/ai/agents).
+
 `call` never throws for a failed route. A 403, 404 or validation error comes
 back with `ok: false`, its `status`, and a `content` the model can read.
 Unknown or missing arguments are refused before the route is called.
