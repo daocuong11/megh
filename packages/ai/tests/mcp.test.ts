@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import {
-  ApiController,
+  Controller,
   AppService,
   Authorized,
   Body,
@@ -44,7 +44,7 @@ class RequireUser {
 
 const refunds: string[] = [];
 
-@ApiController("/shop")
+@Controller("/shop")
 class ShopController {
   @Get("/products/:id")
   @Tool({ description: "Look up a product by its ID.", tags: ["public"] })

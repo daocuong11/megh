@@ -17,7 +17,7 @@ import {
 import { plainToInstance } from "class-transformer";
 import { MeghApplication } from "./application";
 import { MeghTest } from "./testing";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get, Post } from "../http/route-methods";
 import { Body } from "../http/params";
 import { OmitType, PartialType, PickType } from "../http/map-types";
@@ -102,7 +102,7 @@ describe("PartialType / PickType / OmitType (#51)", () => {
 describe("missing decorator metadata (#52)", () => {
   it("fails at boot when @Body() has no type", async () => {
     class Dto {}
-    @ApiController("/no-meta")
+    @Controller("/no-meta")
     class NoMetaController {
       @Post("/")
       create(body: Dto) {
@@ -129,9 +129,9 @@ describe("missing decorator metadata (#52)", () => {
 
 describe("useControllers and getApp (#53)", () => {
   it("adds to the list instead of replacing it", () => {
-    @ApiController("/a")
+    @Controller("/a")
     class AController {}
-    @ApiController("/b")
+    @Controller("/b")
     class BController {}
     const app = MeghApplication.getInternalApp();
     app.useControllers([AController]).useControllers([BController]);
@@ -193,7 +193,7 @@ describe("MeghTest (#69)", () => {
   });
 
   it("waits for controller mapping before requests", async () => {
-    @ApiController("/mt")
+    @Controller("/mt")
     class MtController {
       @Get("/")
       index() {

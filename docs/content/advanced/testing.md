@@ -180,7 +180,7 @@ It returns only the `TestApplication`, so there is no app to `close()`. Use
 
 `MeghTest.from(app)` maps the controllers you passed to `useControllers([...])`
 and installs the error handler. Each request waits until the controllers are
-mapped, and a mapping error (such as a class that isn't an `@ApiController`)
+mapped, and a mapping error (such as a class that isn't an `@Controller`)
 is thrown by the request. It does not call `run()`, so:
 
 - Controllers from `useControllers({ auto: true })` are not found. List them.

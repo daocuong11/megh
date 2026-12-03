@@ -55,6 +55,9 @@ export * from "./messaging";
 // ─── Mail ────────────────────────────────────────────────────────────────────
 export * from "./mail";
 
+// ─── Hashing ─────────────────────────────────────────────────────────────────
+export * from "./hashing";
+
 // ─── Scheduler ───────────────────────────────────────────────────────────────
 export * from "./scheduler/schedule-decorator";
 export { MeghScheduler } from "./scheduler/scheduler";

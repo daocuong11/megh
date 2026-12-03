@@ -1,9 +1,9 @@
-import { ApiController, ApiResponse, Body, Delete, Get, Paginated, Param, Post, Put, Query } from '@meghjs/core';
+import { Controller, ApiResponse, Body, Delete, Get, Paginated, Param, Post, Put, Query } from '@meghjs/core';
 import { {Model} } from '{modelImport}';
 import { Create{Model}Dto, List{Plural}Query, Update{Model}Dto } from '{dtoImport}';
 import { {ServiceClass} } from '{serviceImport}';
 
-@ApiController('/{route}')
+@Controller('/{route}')
 export class {ClassName} {
   constructor(private readonly {serviceVar}: {ServiceClass}) {}
 

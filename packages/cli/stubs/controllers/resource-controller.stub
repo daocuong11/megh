@@ -1,7 +1,7 @@
-import { ApiController, Get, Post, Put, Delete, Param, Query, Body, HttpExceptions } from '@meghjs/core';
+import { Controller, Get, Post, Put, Delete, Param, Query, Body, HttpExceptions } from '@meghjs/core';
 import { {ServiceClass} } from '{serviceImport}';
 
-@ApiController('/{route}')
+@Controller('/{route}')
 export class {ClassName} {
   constructor(private readonly {serviceVar}: {ServiceClass}) {}
 

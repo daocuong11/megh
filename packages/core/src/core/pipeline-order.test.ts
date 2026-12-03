@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MeghApplication } from "./application";
-import { ApiController, MeghRequest } from "../http/controller";
+import { Controller, MeghRequest } from "../http/controller";
 import { Get } from "../http/route-methods";
 import {
   AppMiddleware,
@@ -86,7 +86,7 @@ class RequireUser {
 }
 
 @UseMiddleware(ClassMw)
-@ApiController("/ordered")
+@Controller("/ordered")
 class OrderedController {
   @UseMiddleware(RouteMw)
   @Authorized()

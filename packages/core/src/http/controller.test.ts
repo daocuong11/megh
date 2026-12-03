@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  ApiController,
+  Controller,
   createControllerDecorator,
   ControllerOptions,
 } from "./controller";
@@ -12,14 +12,14 @@ describe("Controller Decorators", () => {
     vi.clearAllMocks();
   });
 
-  describe("ApiController", () => {
+  describe("Controller", () => {
     it("should apply metadata and Service decorator when used as a class decorator", () => {
       const registerControllerSpy = vi.spyOn(
         containerModule,
         "registerController",
       );
 
-      @ApiController
+      @Controller
       class TestController {}
 
       expect(
@@ -47,7 +47,7 @@ describe("Controller Decorators", () => {
         "registerController",
       );
 
-      @ApiController("/test")
+      @Controller("/test")
       class TestController {}
 
       expect(
@@ -76,7 +76,7 @@ describe("Controller Decorators", () => {
       );
       const options: ControllerOptions = { name: "Custom", path: "/custom" };
 
-      @ApiController(options)
+      @Controller(options)
       class TestController {}
 
       expect(

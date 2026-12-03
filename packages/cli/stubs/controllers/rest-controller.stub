@@ -1,6 +1,6 @@
-import { ApiController, Get, Post, Put, Delete, Param, Query, Body } from '@meghjs/core';
+import { Controller, Get, Post, Put, Delete, Param, Query, Body } from '@meghjs/core';
 
-@ApiController('/{route}')
+@Controller('/{route}')
 export class {ClassName} {
   @Get()
   async index(@Query() query?: any) {

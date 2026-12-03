@@ -23,7 +23,7 @@ import { transformAndValidate } from "../common/utils/validation-utils";
 import { Type } from "class-transformer";
 import { MeghApplication } from "./application";
 import { LoggerService } from "../observability/logger";
-import { ApiController, MeghRequest } from "../http/controller";
+import { Controller, MeghRequest } from "../http/controller";
 import { Get, Post } from "../http/route-methods";
 import { Body, Query } from "../http/params";
 import {
@@ -79,7 +79,7 @@ class ListQueryDto {
   page?: number;
 }
 
-@ApiController("/open")
+@Controller("/open")
 class OpenController {
   @Post("/users")
   create(@Body() body: CreateUserDto) {
@@ -119,7 +119,7 @@ class OpenController {
   }
 }
 
-@ApiController("/guarded")
+@Controller("/guarded")
 class GuardedController {
   @Authorized()
   @Get("/")
@@ -128,7 +128,7 @@ class GuardedController {
   }
 }
 
-@ApiController("/named")
+@Controller("/named")
 class NamedController {
   @Authorized("missing")
   @Get("/")
@@ -181,7 +181,7 @@ class TagInstanceMiddleware extends MeghMiddleware {
 }
 
 @UseMiddleware(TagClassMiddleware)
-@ApiController("/scoped")
+@Controller("/scoped")
 class ScopedController {
   @Get("/class")
   classOnly(@MeghRequest() req: IRequest) {

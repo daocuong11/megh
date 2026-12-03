@@ -1,6 +1,6 @@
 ---
 title: Upcoming changes
-description: "Breaking changes on main since 0.7.3, shipping in 0.8.0: messaging over Redis Streams or RabbitMQ, queues on transports instead of drivers, Megh-owned job types, Redis connection options instead of ioredis clients, and scheduler jobs that run once across replicas."
+description: "Breaking changes on main since 0.7.3, shipping in 0.8.0: @ApiController renamed to @Controller, messaging over Redis Streams or RabbitMQ, queues on transports instead of drivers, Megh-owned job types, Redis connection options instead of ioredis clients, and scheduler jobs that run once across replicas."
 ---
 
 # Upcoming changes
@@ -33,6 +33,32 @@ the Redis rate limit store move onto the same connection options, and
 ioredis is gone.
 
 Each item below says how to tell whether it affects you.
+
+## `@ApiController` is now `@Controller`
+
+There is one controller decorator, `@Controller`. It takes the same arguments
+as `@ApiController` did, and its routes can return anything: JSON,
+`Results.View`, `Results.Inertia`, redirects, streams and downloads.
+`@ApiController` is removed.
+
+**Affects you if** any class uses `@ApiController`. Rename the decorator and
+its import:
+
+```ts
+// Before
+import { ApiController, Get } from '@meghjs/core';
+
+@ApiController('/users')
+export class UserController {}
+
+// After
+import { Controller, Get } from '@meghjs/core';
+
+@Controller('/users')
+export class UserController {}
+```
+
+Search for it with `grep -rn ApiController src`.
 
 ## Dependencies
 
@@ -280,8 +306,40 @@ services, mark them with `@DistributedEvent` and use the `rabbitmq` (or
 **Affects you if** you planned on broadcast for this. Nothing changes for
 existing code.
 
+## `scaffold:auth` hashes passwords with `Hash`
+
+`megh scaffold:auth` no longer writes `src/auth/password.ts`. The generated
+`AuthService` injects [`Hash`](/core-concept/hashing) from `@meghjs/core`
+instead, and rehashes a password at sign-in when `hash.needsRehash()` says so.
+New hashes use scrypt with stronger settings (N = 2^17), in the format
+`scrypt$<N>$<r>$<p>$<salt>$<hash>`.
+
+**Affects you if** you ran `scaffold:auth` before 0.8.0. Nothing breaks: your
+`password.ts` keeps working, and `Hash.check()` reads the hashes it wrote
+(`scrypt$<salt hex>$<hash hex>`). To move over, replace `hashPassword()` and
+`verifyPassword()` with `Hash`, then delete `src/auth/password.ts`:
+
+```ts
+// before
+import { hashPassword, verifyPassword } from '../auth/password';
+const valid = await verifyPassword(input.password, user.password);
+
+// after
+import { Hash } from '@meghjs/core';
+constructor(private readonly hash: Hash) {}
+const valid = !!user.password && (await this.hash.check(input.password, user.password));
+```
+
+Existing users' hashes are upgraded the next time they sign in if you add the
+`needsRehash()` check; see [Upgrading old hashes](/core-concept/hashing#upgrading-old-hashes).
+
 ## New in 0.8.0
 
+- **Hashing.** `Hash` (injectable, or `Hash.make()` / `hash.make()`) hashes
+  and checks passwords with scrypt (the default, no install), bcrypt or
+  argon2id. `app.useHashing({ driver: 'argon2' })` picks the driver, and
+  `check()` reads every driver's hashes. `megh make:hash` prints or checks a
+  hash from the command line. See [Hashing](/core-concept/hashing).
 - **Messaging.** `app.useMessaging()`, or `MEGH_MESSAGING_TRANSPORT` and
   `MEGH_MESSAGING_URL`, picks `memory`, `redis` (Redis Streams) or `rabbitmq`.
   Messages travel as CloudEvents 1.0. See [Messaging](/advanced/messaging).

@@ -11,7 +11,7 @@ group links to the guide that explains it in depth. Everything here is
 imported from the package root:
 
 ```ts
-import { Megh, ApiController, Get, Results } from "@meghjs/core";
+import { Megh, Controller, Get, Results } from "@meghjs/core";
 ```
 
 The command-line tool, `@meghjs/cli`, is documented separately under
@@ -153,7 +153,7 @@ Guide: [Controllers](/core-concept/controller).
 
 | Export | Kind | Signature | Description |
 | --- | --- | --- | --- |
-| `ApiController` | decorator | `@ApiController`, `@ApiController(path: string, options?: ControllerOptions)`, `@ApiController(options: ControllerOptions)` | Mark a class as a controller and register it for DI. Path defaults to `/`. |
+| `Controller` | decorator | `@Controller`, `@Controller(path: string, options?: ControllerOptions)`, `@Controller(options: ControllerOptions)` | Mark a class as a controller and register it for DI. Path defaults to `/`. |
 | `Get` | decorator | `@Get(pathOrOptions?: string \| RouteMethodOptions, options?: RouteMethodOptions)` | Handle `GET` requests. Path defaults to `/`. |
 | `Post` | decorator | same as `Get` | Handle `POST` requests. |
 | `Put` | decorator | same as `Get` | Handle `PUT` requests. |
@@ -1074,9 +1074,9 @@ removed in a minor release, so prefer the APIs above.
 
 | Export | Kind | Description |
 | --- | --- | --- |
-| `registerController`, `getRegisteredControllers`, `isApiController` | function | The controller registry. |
+| `registerController`, `getRegisteredControllers`, `isController` | function | The controller registry. |
 | `registerService`, `getRegisteredServices` | function | A service registry. |
-| `createControllerDecorator` | function | Factory behind `@ApiController`. |
+| `createControllerDecorator` | function | Factory behind `@Controller`. |
 | `getDeclaredFilters` | function | Filters declared with `@UseFilters` for a route. |
 | `registerSocketSubscriber`, `getSocketSubscribers`, `isPrivate`, `getPrivateChannelResolver` | function | Socket subscriber registry. |
 | `EventSubscriberRegistry` | class | Wires `@Subscribe` methods to a socket. |

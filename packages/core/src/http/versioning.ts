@@ -36,7 +36,7 @@ export type VersioningOptions =
  * is on. On a method it overrides the controller's version.
  *
  *   @Version("2")
- *   @ApiController("/users")
+ *   @Controller("/users")
  *   class UsersV2Controller { ... }   // GET /v2/users
  *
  *   @Get("/")

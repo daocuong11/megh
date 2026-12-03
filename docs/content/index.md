@@ -36,9 +36,9 @@ features:
 
 ::: code-group
 ```ts [welcome.controller.ts]
-import { ApiController, Get } from '@meghjs/core';
+import { Controller, Get } from '@meghjs/core';
 
-@ApiController
+@Controller
 export class WelcomeController {
   @Get()
   sayHello() {

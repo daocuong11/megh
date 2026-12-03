@@ -63,9 +63,9 @@ npm install @meghjs/core reflect-metadata
 একটি ছোট app:
 
 ```typescript
-import { Megh, ApiController, Get } from "@meghjs/core";
+import { Megh, Controller, Get } from "@meghjs/core";
 
-@ApiController("/")
+@Controller("/")
 class HelloController {
   @Get()
   sayHello() {
@@ -92,7 +92,7 @@ Decorator দিয়ে route লিখুন, আর parameter decorator দ�
 header এবং বর্তমান user পড়ুন।
 
 ```typescript
-@ApiController("/users")
+@Controller("/users")
 class UserController {
   constructor(private readonly users: UserService) {}
 

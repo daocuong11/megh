@@ -458,7 +458,7 @@ export function generateSwaggerSchema(
     if (!cls || typeof cls !== "function") continue;
     if (!cls.prototype) continue;
 
-    // Skip @ApiController classes
+    // Skip @Controller classes
     if (Reflect.getMetadata(CONTROLLER_META_KEY, cls)) continue;
 
     const isSchema =

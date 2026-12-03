@@ -30,9 +30,9 @@ own `limits`. The smaller of this limit and `FileStorage`'s `maxFileSize`
 them. Save them with the injected `FileStorage`:
 
 ```ts [controllers/files.controller.ts]
-import { ApiController, Post, UploadFile, MultipartFile, FileStorage } from '@meghjs/core';
+import { Controller, Post, UploadFile, MultipartFile, FileStorage } from '@meghjs/core';
 
-@ApiController('/files')
+@Controller('/files')
 export class FilesController {
   constructor(private readonly storage: FileStorage) {}
 
