@@ -122,6 +122,8 @@ breaking changes, each with an upgrade guide. See the
 [versioning policy](/reference/versioning) and
 [upcoming changes](/getting-started/upgrading-next).
 
+> **On 0.7.x?** See [Upgrading to 0.8](/getting-started/upgrading-0.8).
+
 > **On 0.5.x?** See [Upgrading to 0.6](/getting-started/upgrading-0.6).
 
 > **Coming from Avleon?** Avleon is now Megh. See

@@ -174,7 +174,7 @@ npm install @meghjs/core@next @meghjs/cli@next   # move a project to it
 
 The [docs for the next release](https://meghjs.github.io/next/) cover the new
 APIs, and its upgrade guide lists the breaking changes. A version range such
-as `^0.7.3` never installs a prerelease, so `npm update` keeps you on the
+as `^0.8.0` never installs a prerelease, so `npm update` keeps you on the
 latest release until you choose `@next`.
 
 ## Module format

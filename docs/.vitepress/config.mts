@@ -137,6 +137,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     collapsed: true,
     items: [
       { text: 'Upcoming changes', link: '/getting-started/upgrading-next' },
+      { text: 'Upgrading to 0.8', link: '/getting-started/upgrading-0.8' },
       { text: 'Upgrading to 0.7', link: '/getting-started/upgrading-0.7' },
       { text: 'Upgrading to 0.6', link: '/getting-started/upgrading-0.6' },
       { text: 'Upgrading to 0.5.5', link: '/getting-started/upgrading-0.5' },
@@ -194,12 +195,13 @@ export default defineConfigWithTheme<ThemeConfig>({
       { text: 'AI', link: '/ai/mcp', activeMatch: '^/ai/' },
       { text: 'Reference', link: '/reference/api', activeMatch: '^/reference/' },
       {
-        text: 'v0.8.0-next',
+        text: CHANNEL === 'next' ? 'v0.8.1-next' : 'v0.8.0',
         items: [
           CHANNEL === 'next'
             ? { text: 'Docs for the latest release', link: LATEST_URL }
             : { text: 'Docs for the next release (@next)', link: NEXT_URL },
           { text: 'Upcoming changes', link: '/getting-started/upgrading-next' },
+          { text: 'Upgrading to 0.8', link: '/getting-started/upgrading-0.8' },
           { text: 'Upgrading to 0.7', link: '/getting-started/upgrading-0.7' },
           { text: 'Upgrading to 0.6', link: '/getting-started/upgrading-0.6' },
           { text: 'Upgrading to 0.5.5', link: '/getting-started/upgrading-0.5' },

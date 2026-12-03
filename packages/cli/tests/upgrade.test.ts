@@ -342,7 +342,7 @@ describe("megh upgrade", () => {
     ]);
     expect(output()).toContain("Manual steps");
     expect(output()).toContain("src/app.ts:15: getQueue() is gone");
-    expect(output()).toContain("upgrading-next#getqueue-and-getworker-are-gone");
+    expect(output()).toContain("upgrading-0.8#getqueue-and-getworker-are-gone");
 
     // Running it again from the same version changes no code.
     out.length = 0;
