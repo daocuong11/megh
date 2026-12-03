@@ -1,10 +1,13 @@
 {
   "$schema": "node_modules/lerna/schemas/lerna-schema.json",
-  "version": "0.7.3",
+  "version": "0.8.0",
   "npmClient": "npm",
   "command": {
     "version": {
-      "allowBranch": ["main", "release/*"],
+      "allowBranch": [
+        "main",
+        "release/*"
+      ],
       "private": false,
       "conventionalCommits": true,
       "premajorVersionBump": "force-patch",

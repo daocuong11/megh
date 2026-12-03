@@ -3,6 +3,34 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.8.0](https://github.com/meghjs/megh/compare/v0.7.3...v0.8.0) (2026-12-03)
+
+* feat!: rename @ApiController to @Controller ([9202926](https://github.com/meghjs/megh/commit/9202926b844de1f84b5ffd3c7748e6f751cd198a))
+
+### Bug Fixes
+
+* **cli:** read Windows install paths the same on every platform ([03fae55](https://github.com/meghjs/megh/commit/03fae552401b6aaaeb50c15f90f16259dd9c184c))
+
+### Features
+
+* add app.useMonitor() and megh monit, a live dashboard ([2c2b99d](https://github.com/meghjs/megh/commit/2c2b99da0c85ce78bb794ed7164d71686b39fb30))
+* **cli:** add make:agent ([6511601](https://github.com/meghjs/megh/commit/651160180ef661bf713c67b199b916da35a1631a))
+* **cli:** add make:hash and hash scaffold:auth passwords with core's Hash ([bdc60e3](https://github.com/meghjs/megh/commit/bdc60e341612e76c5daa060c70a5ab8e9d36870d))
+* **cli:** add megh upgrade, megh self-update and a doctor update notice ([51a4d64](https://github.com/meghjs/megh/commit/51a4d64a20c9b218ad69d81e6df13c95c060bd76)), closes [megh-upgrade](https://github.com/me/issues/upgrade)
+* **cli:** Inertia.js projects, make:page and Vite in megh serve ([798dca2](https://github.com/meghjs/megh/commit/798dca2ea343cda858ee8d4d84c86ad37c365d00))
+* **cli:** make:messaging and messaging:failed ([d2d74a7](https://github.com/meghjs/megh/commit/d2d74a751ba10c389256867a2bbc00bdfc713722))
+* **cli:** megh add views|vite|inertia; browser code in frontend/ ([86c02b0](https://github.com/meghjs/megh/commit/86c02b07bbc399bcc6e810e34530f557c36496d5))
+* **cli:** megh serve runs the Vite dev server for HMR ([aed91a5](https://github.com/meghjs/megh/commit/aed91a582bb6ff8a5a3806d0c1a9069219a998b3))
+* **cli:** megh upgrade renames every @ApiController to @Controller ([c1927e3](https://github.com/meghjs/megh/commit/c1927e3ae0bcc65e5633812ada8eceb24dbed2ed)), closes [#194](https://github.com/meghjs/megh/issues/194)
+* **core:** app.useVite() and [@vite](https://github.com/vite) for frontend builds ([4469b33](https://github.com/meghjs/megh/commit/4469b333bf572e3b992913b0b6d14a51188d3539))
+
+### BREAKING CHANGES
+
+* @ApiController is removed. Use @Controller, which takes the
+  same arguments.
+
+
+
 ## [0.7.3](https://github.com/meghjs/megh/compare/v0.7.2...v0.7.3) (2026-11-27)
 
 ### Bug Fixes

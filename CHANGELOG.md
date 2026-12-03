@@ -3,6 +3,47 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.8.0](https://github.com/meghjs/megh/compare/v0.7.3...v0.8.0) (2026-12-03)
+
+* feat!: rename @ApiController to @Controller ([9202926](https://github.com/meghjs/megh/commit/9202926b844de1f84b5ffd3c7748e6f751cd198a))
+
+### Bug Fixes
+
+* **cli:** read Windows install paths the same on every platform ([03fae55](https://github.com/meghjs/megh/commit/03fae552401b6aaaeb50c15f90f16259dd9c184c))
+
+### Features
+
+* add app.useMonitor() and megh monit, a live dashboard ([2c2b99d](https://github.com/meghjs/megh/commit/2c2b99da0c85ce78bb794ed7164d71686b39fb30))
+* **ai:** run @Agent classes as durable queue jobs ([41fe0b8](https://github.com/meghjs/megh/commit/41fe0b8d5f22bfaf1427b481e367262c863b118a))
+* **cli:** add make:agent ([6511601](https://github.com/meghjs/megh/commit/651160180ef661bf713c67b199b916da35a1631a))
+* **cli:** add make:hash and hash scaffold:auth passwords with core's Hash ([bdc60e3](https://github.com/meghjs/megh/commit/bdc60e341612e76c5daa060c70a5ab8e9d36870d))
+* **cli:** add megh upgrade, megh self-update and a doctor update notice ([51a4d64](https://github.com/meghjs/megh/commit/51a4d64a20c9b218ad69d81e6df13c95c060bd76)), closes [megh-upgrade](https://github.com/me/issues/upgrade)
+* **cli:** Inertia.js projects, make:page and Vite in megh serve ([798dca2](https://github.com/meghjs/megh/commit/798dca2ea343cda858ee8d4d84c86ad37c365d00))
+* **cli:** make:messaging and messaging:failed ([d2d74a7](https://github.com/meghjs/megh/commit/d2d74a751ba10c389256867a2bbc00bdfc713722))
+* **cli:** megh add views|vite|inertia; browser code in frontend/ ([86c02b0](https://github.com/meghjs/megh/commit/86c02b07bbc399bcc6e810e34530f557c36496d5))
+* **cli:** megh serve runs the Vite dev server for HMR ([aed91a5](https://github.com/meghjs/megh/commit/aed91a582bb6ff8a5a3806d0c1a9069219a998b3))
+* **cli:** megh upgrade renames every @ApiController to @Controller ([c1927e3](https://github.com/meghjs/megh/commit/c1927e3ae0bcc65e5633812ada8eceb24dbed2ed)), closes [#194](https://github.com/meghjs/megh/issues/194)
+* **core:** add app.useTracing() for OpenTelemetry request spans ([1e1320b](https://github.com/meghjs/megh/commit/1e1320b2b65551fb2eeee9577aa01ade7bf15fea))
+* **core:** add Hash with scrypt, bcrypt and argon2 drivers ([7ac7b5b](https://github.com/meghjs/megh/commit/7ac7b5bcab7e4ecbcb8eaca290acf8c205df564f))
+* **core:** add notifications over mail and Socket.IO broadcast ([ba0d62a](https://github.com/meghjs/megh/commit/ba0d62ac67528e47a191c632cc03c282427e435d))
+* **core:** add storage disks for local, S3, Azure Blob and GCS ([54a3cbd](https://github.com/meghjs/megh/commit/54a3cbd89830a39185244a483094f86d88a882c2))
+* **core:** app.useVite() and [@vite](https://github.com/vite) for frontend builds ([4469b33](https://github.com/meghjs/megh/commit/4469b333bf572e3b992913b0b6d14a51188d3539))
+* **core:** distributed events with @DistributedEvent and @Listener ([cb29187](https://github.com/meghjs/megh/commit/cb29187767e540b820f6fea1bf2a01aed23bfe27))
+* **core:** Inertia.js server adapter ([9b38626](https://github.com/meghjs/megh/commit/9b386269fe5e8944777411ab409ab5c311db2084))
+* **core:** messaging bus with memory, Redis and RabbitMQ transports ([bc3bac8](https://github.com/meghjs/megh/commit/bc3bac80a0f4cae671ef5d9f08be102896eddd3d))
+* **core:** more Results: Accepted, error results, Json/Text/Html, File/Download, header() ([504b740](https://github.com/meghjs/megh/commit/504b7406e5a6921f4e1fb4609055c66e4ec89270))
+* **core:** run @Cron and @Interval jobs once across replicas ([7308450](https://github.com/meghjs/megh/commit/7308450044a23fb8c62f9b928be952c20b154136))
+* **core:** Vite hot module replacement ([b06db9b](https://github.com/meghjs/megh/commit/b06db9b0feddf72471b1aa0ddf1d8a8845184a85))
+* **editors:** highlight and complete [@inertia](https://github.com/inertia) ([5c72465](https://github.com/meghjs/megh/commit/5c72465dc53dca24047d410e34c69e74f2417c6b))
+* **editors:** highlight and complete [@vite](https://github.com/vite) ([a71f1fe](https://github.com/meghjs/megh/commit/a71f1fe3ae6978a91bdb993392c69093efbb8704))
+
+### BREAKING CHANGES
+
+* @ApiController is removed. Use @Controller, which takes the
+  same arguments.
+
+
+
 ## [0.7.3](https://github.com/meghjs/megh/compare/v0.7.2...v0.7.3) (2026-11-27)
 
 * feat(core)!: hide the Fastify instance; add registerFastifyPlugin ([6fbcd77](https://github.com/meghjs/megh/commit/6fbcd77039d7bf2d6e46c11649d41f8b381817d0))

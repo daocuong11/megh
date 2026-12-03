@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.8.0](https://github.com/meghjs/megh/compare/v0.7.3...v0.8.0) (2026-12-03)
+
+* feat!: rename @ApiController to @Controller ([9202926](https://github.com/meghjs/megh/commit/9202926b844de1f84b5ffd3c7748e6f751cd198a))
+
+### Features
+
+* **ai:** run @Agent classes as durable queue jobs ([41fe0b8](https://github.com/meghjs/megh/commit/41fe0b8d5f22bfaf1427b481e367262c863b118a))
+
+### BREAKING CHANGES
+
+* @ApiController is removed. Use @Controller, which takes the
+  same arguments.
+
+
+
 ## [0.7.3](https://github.com/meghjs/megh/compare/v0.7.2...v0.7.3) (2026-11-27)
 
 * feat(core)!: hide the Fastify instance; add registerFastifyPlugin ([6fbcd77](https://github.com/meghjs/megh/commit/6fbcd77039d7bf2d6e46c11649d41f8b381817d0))
