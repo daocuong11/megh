@@ -47,6 +47,17 @@ src/
 test/todos.e2e-spec.ts               # boots the app and calls it over HTTP (inject)
 ```
 
+## Watch it live
+
+With the app running (`npm run start:dev`), open the monitor in a second terminal:
+
+```bash
+npx megh monit --open --url http://localhost:4000
+```
+
+Send a few requests and watch throughput, latency, the log stream and the
+routes table update every second. `GET /health` and `GET /ready` are on too.
+
 ## Scripts
 
 | Script | |
