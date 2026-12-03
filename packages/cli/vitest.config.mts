@@ -7,6 +7,7 @@ export default defineConfig({
     testTimeout: 60000,
     // Tests match plain CLI output. `lerna run test` (Nx) sets FORCE_COLOR,
     // which would otherwise wrap that output in ANSI codes.
-    env: { NO_COLOR: "1" },
+    // MEGH_NO_UPDATE_CHECK keeps `megh doctor` from asking npm for new versions.
+    env: { NO_COLOR: "1", MEGH_NO_UPDATE_CHECK: "1" },
   },
 });

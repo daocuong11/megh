@@ -26,6 +26,8 @@ npm run start:dev
 | `build` | | `-p <tsconfig>` | Compile with `tsconfig.build.json` and copy assets |
 | `start` | | `--entry <file>` | Run the compiled app with `NODE_ENV=production` |
 | `doctor` | | | Check Node.js, `@meghjs/core`, `reflect-metadata` and decorator settings |
+| `upgrade [version]` | | `--tag <tag>`, `--dry-run`, `-f`, `--from <version>`, `-y` | Move the project to a new Megh version: bump the packages, run the codemods, list manual steps |
+| `self-update` | | `--tag <tag>` | Update the globally installed CLI |
 | `route:list` | `routes` | `--json`, `--static` | List the app's routes |
 | `make:model` | `m:m` | `-f`, `--orm`, `--typeorm`, `--root <dir>`, `--template [ref]`, `--fields <list>`, `--factory` | Create a plain class, a Megh ORM model (`--orm`) or a TypeORM entity (`--typeorm`); with `--template` / `--fields`, also its migration |
 | `make:resource` | `m:r` | `-f`, `-t <table>`, `--template [ref]`, `--fields <list>`, `--factory`, `--notest` | Create a model's DTOs, CRUD service and controller, with their tests |
@@ -213,4 +215,20 @@ npx megh doctor
 
 Checks the Node.js version, that `@meghjs/core` matches the CLI's version,
 that `reflect-metadata` is installed, and that `experimentalDecorators` and
-`emitDecoratorMetadata` are enabled. Exits non-zero if a check fails.
+`emitDecoratorMetadata` are enabled. Exits non-zero if a check fails. It also
+says when a newer Megh is out (checked at most once a day; quiet offline;
+`MEGH_NO_UPDATE_CHECK=1` turns it off).
+
+## Upgrade
+
+```sh
+npx megh upgrade             # to the latest release (--tag next for prereleases)
+npx megh upgrade --dry-run   # show the changes, change nothing
+megh self-update             # update the global CLI
+```
+
+`megh upgrade` refuses uncommitted changes (unless `--force`), runs the
+codemods of every release between the project's version and the target,
+moves the `@meghjs` packages with the project's package manager, and lists
+what it couldn't change, each spot marked `// TODO(megh-upgrade):`. See
+[Upgrade](https://meghjs.github.io/cli/basic#upgrade).
