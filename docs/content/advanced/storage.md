@@ -289,9 +289,9 @@ extension and MIME allowlists, the size limit (enforced while streaming), no
 overwrite unless asked, and image transforms.
 
 ```ts [src/controllers/avatar.controller.ts]
-import { ApiController, FileStorage, MultipartFile, Post, UploadFile } from '@meghjs/core';
+import { Controller, FileStorage, MultipartFile, Post, UploadFile } from '@meghjs/core';
 
-@ApiController('/avatars')
+@Controller('/avatars')
 export class AvatarController {
   constructor(private readonly files: FileStorage) {}
 
