@@ -20,11 +20,10 @@ import type { Codemod, FileContext } from "../codemod";
 
 /**
  * Codemods for 0.8.0. Each one follows a section of the upgrade guide
- * (docs/content/getting-started/upgrading-next.md, which becomes the 0.8
- * guide at release).
+ * (docs/content/getting-started/upgrading-0.8.md).
  */
 
-export const GUIDE_080 = "https://meghjs.github.io/next/getting-started/upgrading-next";
+export const GUIDE_080 = "https://meghjs.github.io/getting-started/upgrading-0.8";
 
 /** True when `Controller` in this file means something other than Megh's. */
 function controllerTaken(sf: SourceFile, imports: CoreImports): boolean {

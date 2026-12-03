@@ -13,6 +13,6 @@ export class AuditQueue extends MeghQueue {}
 })
 export class ReportWorker extends MeghWorkerBase {}
 
-// TODO(megh-upgrade): `driver` is now `transport`: bullmq → 'redis', memory → 'memory', sync → 'memory' with sync: true. See https://meghjs.github.io/next/getting-started/upgrading-next#driver-is-now-transport
+// TODO(megh-upgrade): `driver` is now `transport`: bullmq → 'redis', memory → 'memory', sync → 'memory' with sync: true. See https://meghjs.github.io/getting-started/upgrading-0.8#driver-is-now-transport
 @Queue({ name: "dynamic", driver: process.env.QUEUE as any })
 export class DynamicQueue extends MeghQueue {}
