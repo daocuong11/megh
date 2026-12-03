@@ -2,7 +2,7 @@ import "reflect-metadata";
 import type { AddressInfo } from "net";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  ApiController,
+  Controller,
   AppService,
   AuthUser,
   Authorized,
@@ -49,7 +49,7 @@ class RoleAuthorizer {
 
 const hits: string[] = [];
 
-@ApiController("/orders")
+@Controller("/orders")
 class OrderController {
   @Get("/:id")
   @Tool({ description: "Look up an order.", tags: ["orders"] })

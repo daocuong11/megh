@@ -83,7 +83,7 @@ scheduled task:
 ```ts
 import { AgentRunner } from "@meghjs/ai";
 
-@ApiController("/tickets")
+@Controller("/tickets")
 export class TicketController {
   constructor(private readonly agents: AgentRunner) {}
 
