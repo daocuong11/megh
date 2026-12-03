@@ -102,14 +102,13 @@ match by slug or name; see [RBAC](/cli/scaffold/rbac).
 |---|---|
 | `src/database/migrations/*` | `users`, and as chosen `roles`, `user_roles` or `users.role_id`, `permissions` with `role_permissions`, `api_keys` |
 | `src/models/*.model.ts` | `User` (with its `roles` / `role` relation), `Role`, `Permission`, `ApiKey` |
-| `src/auth/password.ts` | `hashPassword()` / `verifyPassword()` with scrypt, built into Node.js |
 | `src/auth/jwt.ts` | `signToken()` / `verifyToken()`: HS256 with `JWT_SECRET` |
 | `src/auth/api-keys.ts` | `generateApiKey()` / `hashApiKey()` |
 | `src/auth/authentication.ts` | `AppAuthentication`: reads the token or key and sets `request.user`, with its roles loaded |
 | `src/auth/authorization.ts` | `AppAuthorization`: the checks behind `@Authorized(...)` |
 | `src/auth/rbac.ts` | `rolesOf()`, `hasRole()`, `permissionsOf()`, `hasPermission()`, `assignRole()` |
 | `src/dtos/auth.dto.ts` | `RegisterDto`, `LoginDto`, `CreateApiKeyDto` |
-| `src/services/auth.service.ts` | `AuthService`: register, login and API keys |
+| `src/services/auth.service.ts` | `AuthService`: register, login and API keys. Passwords are hashed with [`Hash`](/core-concept/hashing), and rehashed at sign-in when the settings change |
 | `src/controllers/auth.controller.ts` | `AuthController`: the routes above |
 | `src/database/seeders/roles.seeder.ts` | The `admin` and `user` roles (and permissions), safe to run again |
 
