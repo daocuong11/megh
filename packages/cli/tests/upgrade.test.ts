@@ -99,12 +99,12 @@ describe("codemod fixtures", () => {
   });
 
   it("keeps CRLF line endings", async () => {
-    const input = fs.readFileSync(path.join(FIXTURES, "web-controller", "mixed.input.ts"), "utf8");
+    const input = fs.readFileSync(path.join(FIXTURES, "controller-rename", "mixed.input.ts"), "utf8");
     project();
     write("src/shop.ts", lf(input).replace(/\n/g, "\r\n"));
-    const { changes } = await runCodemods(tmp, CODEMODS.filter((m) => m.id === "web-controller"));
+    const { changes } = await runCodemods(tmp, CODEMODS.filter((m) => m.id === "controller-rename"));
     expect(changes[0].after).not.toMatch(/[^\r]\n/);
-    expect(changes[0].after).toContain("// TODO(megh-upgrade): ShopController");
+    expect(changes[0].after).toContain("@Controller\r\nexport class ShopController");
   });
 
   it("reports the line of each manual step in the upgraded file", async () => {

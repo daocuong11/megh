@@ -1,13 +1,10 @@
 import { Node, SyntaxKind } from "ts-morph";
 import type {
   CallExpression,
-  ClassDeclaration,
-  MethodDeclaration,
   ObjectLiteralExpression,
   SourceFile,
 } from "ts-morph";
 import {
-  addSpecifierAfter,
   CoreImports,
   coreImports,
   decoratorCallee,
@@ -16,10 +13,8 @@ import {
   prop,
   quoteLike,
   referencesTo,
-  removeSpecifier,
   renameCoreImport,
   stringValue,
-  unwrap,
 } from "../ast";
 import type { Codemod, FileContext } from "../codemod";
 
@@ -30,45 +25,6 @@ import type { Codemod, FileContext } from "../codemod";
  */
 
 export const GUIDE_080 = "https://meghjs.github.io/next/getting-started/upgrading-next";
-
-const ROUTE_DECORATORS = ["Get", "Post", "Put", "Delete", "Patch", "Options", "All", "Route"];
-/** `Results` that render a page: they need a web `@Controller`. */
-const VIEW_RESULTS = ["View", "Inertia"];
-/** `Results` that are fine in both kinds of controller. */
-const NEUTRAL_RESULTS = ["Redirect", "NoContent", "OkStream", "NotFound"];
-
-/** `Results.<name>(...)` with `Results` from `@meghjs/core` (also `megh.Results.<name>`). */
-function resultsCall(node: Node, imports: CoreImports): string | null {
-  if (!Node.isCallExpression(node)) return null;
-  const callee = node.getExpression();
-  if (!Node.isPropertyAccessExpression(callee)) return null;
-  return isCoreRef(callee.getExpression(), "Results", imports) ? callee.getName() : null;
-}
-
-function isRouteMethod(method: MethodDeclaration, imports: CoreImports): boolean {
-  return method.getDecorators().some((d) => ROUTE_DECORATORS.some((n) => isCoreRef(decoratorCallee(d), n, imports)));
-}
-
-function rendersView(method: MethodDeclaration, imports: CoreImports): boolean {
-  return method
-    .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .some((call) => VIEW_RESULTS.includes(resultsCall(call, imports) ?? ""));
-}
-
-/** True when the method returns something other than a redirect, status result or nothing: JSON. */
-function returnsJson(method: MethodDeclaration, imports: CoreImports): boolean {
-  const neutral = (expr: Node): boolean => {
-    const e = unwrap(expr);
-    if (Node.isConditionalExpression(e)) return neutral(e.getWhenTrue()) && neutral(e.getWhenFalse());
-    return NEUTRAL_RESULTS.includes(resultsCall(e, imports) ?? "");
-  };
-  return method.getDescendantsOfKind(SyntaxKind.ReturnStatement).some((ret) => {
-    const owner = ret.getFirstAncestor((a) => Node.isFunctionLikeDeclaration(a) || Node.isArrowFunction(a));
-    if (owner !== method) return false;
-    const expr = ret.getExpression();
-    return expr !== undefined && !neutral(expr);
-  });
-}
 
 /** True when `Controller` in this file means something other than Megh's. */
 function controllerTaken(sf: SourceFile, imports: CoreImports): boolean {
@@ -84,59 +40,24 @@ function controllerTaken(sf: SourceFile, imports: CoreImports): boolean {
   return imported || sf.getDescendantsOfKind(SyntaxKind.ClassDeclaration).some((c) => c.getName() === "Controller");
 }
 
-const webController: Codemod = {
-  id: "web-controller",
+const controllerRename: Codemod = {
+  id: "controller-rename",
   version: "0.8.0",
-  title: "@ApiController that renders views or Inertia pages → @Controller",
-  guide: `${GUIDE_080}#views-and-inertia-need-controller`,
+  title: "@ApiController → @Controller",
+  guide: `${GUIDE_080}#apicontroller-is-now-controller`,
   transform(sf, ctx) {
     const imports = coreImports(sf);
-    const candidates: { cls: ClassDeclaration; callee: Node; decorator: Node }[] = [];
-    for (const cls of sf.getDescendantsOfKind(SyntaxKind.ClassDeclaration)) {
-      const decorator = cls.getDecorators().find((d) => isCoreRef(decoratorCallee(d), "ApiController", imports));
-      if (!decorator) continue;
-      const methods = cls.getMethods();
-      const views = methods.filter((m) => rendersView(m, imports));
-      if (!views.length) continue;
-      const json = methods.filter((m) => !views.includes(m) && isRouteMethod(m, imports) && returnsJson(m, imports));
-      const name = cls.getName() ?? "This class";
-      if (json.length) {
-        ctx.manual(
-          decorator,
-          `${name} has views (${views.map((m) => m.getName()).join(", ")}) and JSON routes ` +
-            `(${json.map((m) => m.getName()).join(", ")}). Move the views to a class with @Controller; ` +
-            `@ApiController answers JSON only.`,
-        );
-        continue;
-      }
-      candidates.push({ cls, callee: decoratorCallee(decorator), decorator });
-    }
-    if (!candidates.length) return;
-
-    const named = candidates.filter((c) => Node.isIdentifier(c.callee));
-    const aliased = named.filter((c) => c.callee.getText() !== "ApiController");
-    if (aliased.length || (named.length && controllerTaken(sf, imports))) {
-      for (const c of named) {
-        ctx.manual(
-          c.decorator,
-          `${c.cls.getName() ?? "This class"} renders views: change @${c.callee.getText()} to Megh's @Controller ` +
-            `(this file imports ApiController under another name, or already uses the name Controller).`,
-        );
-      }
+    const spec = imports.specifiers.get("ApiController");
+    // `import { ApiController }` (no alias) would become `Controller`: refuse
+    // when that name already means something else in this file.
+    if (spec && !spec.getAliasNode() && controllerTaken(sf, imports)) {
+      ctx.manual(
+        spec,
+        "Rename ApiController to Megh's Controller by hand: this file already uses the name Controller for something else.",
+      );
       return;
     }
-
-    for (const c of candidates) {
-      ctx.replace(Node.isPropertyAccessExpression(c.callee) ? c.callee.getNameNode() : c.callee, "Controller");
-    }
-    const spec = imports.specifiers.get("ApiController");
-    if (!named.length || !spec) return;
-    const remaining = referencesTo(sf, "ApiController").length - named.length;
-    const hasController = imports.named.get("Controller") === "Controller";
-    if (remaining > 0) {
-      if (!hasController) addSpecifierAfter(spec, "Controller", ctx);
-    } else if (hasController) removeSpecifier(spec, ctx);
-    else ctx.replace(spec.getNameNode(), "Controller");
+    renameCoreImport(sf, ctx, "ApiController", "Controller");
   },
 };
 
@@ -594,7 +515,7 @@ const schedulerReplicas: Codemod = {
 };
 
 export const codemods080: Codemod[] = [
-  webController,
+  controllerRename,
   queueTransport,
   queueEnv,
   queueRedis,

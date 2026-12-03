@@ -21,7 +21,7 @@ applies the changes below that it can make exactly: queue `driver` to
 `transport`, `setQueueDriver()`, `QueueDriver`, `JobsOptions`, queue
 `adapter`/`connection` to `redis`, the cache's `redisOptions`,
 `new Redis(url)` passed to the cache or rate limiter, `MEGH_QUEUE_DRIVER` in
-`.env` files, and `@ApiController` classes that render views. It lists the rest
+`.env` files, and `@ApiController` to `@Controller`. It lists the rest
 as manual steps with links to the sections here. Add `--dry-run` to see the
 changes first.
 :::

@@ -1,5 +1,5 @@
 import {
-  ApiController, Controller,
+  Controller,
   Get,
   Results,
 } from "@meghjs/core";
@@ -12,7 +12,7 @@ export class HomeController {
   }
 }
 
-@ApiController("/api/users")
+@Controller("/api/users")
 export class UserController {
   @Get()
   list() {

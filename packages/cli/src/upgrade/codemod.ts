@@ -59,7 +59,7 @@ export type ProjectContext = {
 };
 
 export type Codemod = {
-  /** Short, unique id, e.g. `web-controller`. */
+  /** Short, unique id, e.g. `controller-rename`. */
   id: string;
   /** The release that made this change necessary. */
   version: string;
