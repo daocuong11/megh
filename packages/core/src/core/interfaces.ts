@@ -193,6 +193,12 @@ export interface IMeghApplication {
   shareInertia(props: Record<string, InertiaSharedProp>): this;
   /** Compress responses with `@fastify/compress`. */
   useCompression: (options?: CompressionOptions) => this;
+  useTracing: (
+    options?: import("../observability/tracing").TracingOptions,
+  ) => this;
+  useMonitor: (
+    options?: import("../observability/monitor").MonitorOptions,
+  ) => this;
   /** Route form POSTs with `_method=PUT|PATCH|DELETE` as that method. */
   useMethodOverride: () => this;
   /** Put a prefix such as `/api` in front of every controller and inline route. */
