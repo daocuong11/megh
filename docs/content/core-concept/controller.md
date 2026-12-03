@@ -5,7 +5,7 @@ description: Defining routes with controllers, reading route parameters, buildin
 
 # Controllers
 
-A controller groups related routes. Mark the class with `@ApiController` and its
+A controller groups related routes. Mark the class with `@Controller` and its
 methods with a route decorator — `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`.
 
 ## Basic controller
@@ -15,9 +15,9 @@ npx megh make:controller welcome
 ```
 
 ```ts [src/controllers/welcome.controller.ts]
-import { ApiController, Get } from '@meghjs/core';
+import { Controller, Get } from '@meghjs/core';
 
-@ApiController('/welcome')
+@Controller('/welcome')
 export class WelcomeController {
   @Get()
   sayHello() {
@@ -38,10 +38,10 @@ app.useControllers([WelcomeController]);
 export default app;
 ```
 
-`@ApiController` may be used bare, in which case routes mount at the root:
+`@Controller` may be used bare, in which case routes mount at the root:
 
 ```ts
-@ApiController
+@Controller
 export class WelcomeController {}
 ```
 
@@ -80,7 +80,7 @@ npx megh m:c users -m user -r
 ::: code-group
 ```ts [users.controller.ts]
 import {
-  ApiController,
+  Controller,
   Get,
   Post,
   Put,
@@ -92,7 +92,7 @@ import {
 } from '@meghjs/core';
 import { User } from '../models/user';
 
-@ApiController('/users')
+@Controller('/users')
 export class UsersController {
   private readonly users = Collection.from<User>([
     { id: 1, name: 'test 1', age: 20, active: true },
@@ -171,7 +171,7 @@ npx megh m:c users -m user -r
 ::: code-group
 ```ts [users.controller.ts]
 import {
-  ApiController,
+  Controller,
   ApiResponse,
   Body,
   Delete,
@@ -186,7 +186,7 @@ import { User } from '../models/user.model';
 import { CreateUserDto, ListUsersQuery, UpdateUserDto } from '../dtos/user.dto';
 import { UserService } from '../services/user.service';
 
-@ApiController('/users')
+@Controller('/users')
 export class UsersController {
   constructor(private readonly userService: UserService) {}
 
@@ -301,18 +301,18 @@ more routes alone (paths as declared, or RegExps):
 
 ```ts
 app.setGlobalPrefix('/api', { exclude: ['/status'] });
-// @ApiController('/users') @Get('/')  →  GET /api/users
+// @Controller('/users') @Get('/')  →  GET /api/users
 ```
 
 `useVersioning` serves controllers under API versions. Mark a controller or
-a route with `@Version()` (or `@ApiController({ path, version })`); a route's
+a route with `@Version()` (or `@Controller({ path, version })`); a route's
 version overrides its controller's:
 
 ```ts
-import { ApiController, Get, Version } from '@meghjs/core';
+import { Controller, Get, Version } from '@meghjs/core';
 
 @Version('2')
-@ApiController('/users')
+@Controller('/users')
 export class UsersV2Controller {
   @Get('/')
   list() { ... }

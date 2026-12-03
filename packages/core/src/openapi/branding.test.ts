@@ -3,11 +3,11 @@ import fs from "fs";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get } from "../http/route-methods";
 import { MEGH_LOGO_SVG_BASE64, swaggerUiBranding } from "./branding";
 
-@ApiController("/ping")
+@Controller("/ping")
 class PingController {
   @Get()
   ping() {

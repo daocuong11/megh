@@ -16,7 +16,7 @@ import { IRequest } from "../core/types";
 import { AppService } from "../common/decorators";
 import { MeghAuthentication } from "../security/authentication";
 import { ViewEngine, setViewEngine } from "../view";
-import { ApiController } from "./controller";
+import { Controller } from "./controller";
 import { Get, Post } from "./route-methods";
 import { Body, Session } from "./params";
 import { Results } from "./results";
@@ -40,7 +40,7 @@ class SessionAuth extends MeghAuthentication {
   }
 }
 
-@ApiController("/s")
+@Controller("/s")
 class SessionController {
   @Get("/count")
   count(@Session() session: MeghSession) {

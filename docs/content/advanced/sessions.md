@@ -51,7 +51,7 @@ Inject it with `@Session()`:
 
 ```ts [controllers/cart.controller.ts]
 import {
-  ApiController,
+  Controller,
   MeghSession,
   Param,
   Post,
@@ -59,7 +59,7 @@ import {
   Session,
 } from "@meghjs/core";
 
-@ApiController("/cart")
+@Controller("/cart")
 export class CartController {
   @Post("/add/:id")
   add(@Param("id") id: number, @Session() session: MeghSession) {

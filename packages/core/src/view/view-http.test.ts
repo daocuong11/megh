@@ -2,7 +2,7 @@ import "reflect-metadata";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get } from "../http/route-methods";
 import { Param } from "../http/params";
 import { Results } from "../http/results";
@@ -11,7 +11,7 @@ import { setViewEngine, view } from "./index";
 const root = path.join(__dirname, "__fixtures__", "views");
 const todos = [{ title: "Write engine", done: true }];
 
-@ApiController("/pages")
+@Controller("/pages")
 class PagesController {
   @Get("/home")
   home() {

@@ -9,9 +9,9 @@ Throw an exception anywhere in a request (a controller, a service, a middleware
 or an authorizer) and Megh turns it into a JSON response.
 
 ```ts
-import { ApiController, Get, Param, NotFoundException } from '@meghjs/core';
+import { Controller, Get, Param, NotFoundException } from '@meghjs/core';
 
-@ApiController('/users')
+@Controller('/users')
 export class UsersController {
   @Get('/:id')
   async findOne(@Param('id') id: number) {
@@ -159,10 +159,10 @@ redacted in production, so building on it does not leak 5xx details.
 before the global ones: route filters first, then controller filters.
 
 ```ts
-import { ApiController, Post, UseFilters } from '@meghjs/core';
+import { Controller, Post, UseFilters } from '@meghjs/core';
 
 @UseFilters(PaymentErrorFilter)
-@ApiController('/payments')
+@Controller('/payments')
 export class PaymentsController {
   @UseFilters((error, { reply }) => {
     reply.code(409);

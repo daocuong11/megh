@@ -38,7 +38,7 @@ app.useAuthentication(JwtAuthentication);
 Read the user in a handler with `@AuthUser()`:
 
 ```ts
-@ApiController('/me')
+@Controller('/me')
 export class MeController {
   @Get()
   whoami(@AuthUser() user: User) {
@@ -85,7 +85,7 @@ app.useAuthorization(JwtAuthorization);
 ```ts
 // every route in the controller
 @Authorized()
-@ApiController('/admin')
+@Controller('/admin')
 export class AdminController {
   @Get()
   dashboard(@AuthUser() user: User) {
@@ -94,7 +94,7 @@ export class AdminController {
 }
 
 // one route, with options passed to authorize()
-@ApiController('/reports')
+@Controller('/reports')
 export class ReportsController {
   @Authorized({ roles: ['admin'] })
   @Get('/stats')
@@ -132,7 +132,7 @@ app.useAuthentication(JwtAuthentication);
 app.useAuthorization(JwtAuthorization, { default: 'authenticated' });
 
 @Public()
-@ApiController('/auth')
+@Controller('/auth')
 export class AuthController {
   @Post('/login')
   login() {}

@@ -1,8 +1,8 @@
-import { ApiController, Body, Delete, Get, Param, Patch, Post, Query } from '@meghjs/core';
+import { Controller, Body, Delete, Get, Param, Patch, Post, Query } from '@meghjs/core';
 import { CreateCommentDto, FeedQuery, ListPostsQuery, UpdatePostDto } from '../dtos/blog.dto';
 import { PostService } from '../services/post.service';
 
-@ApiController('/posts')
+@Controller('/posts')
 export class PostController {
   constructor(private readonly posts: PostService) {}
 

@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import {
   Megh,
-  ApiController,
+  Controller,
   Get,
   Post,
   Param,
@@ -9,7 +9,7 @@ import {
   Body,
 } from "@meghjs/core";
 import { CreateUserDto } from "./dto.megh";
-@ApiController("/")
+@Controller("/")
 class BenchController {
   @Get("/hello") hello() {
     return { hello: "world" };
