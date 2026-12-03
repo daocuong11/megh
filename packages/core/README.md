@@ -1347,6 +1347,15 @@ and compression, a global route prefix, tests, and trimming the public API.
 
 ---
 
+## Support Megh
+
+Megh is free and MIT-licensed. If it helps you or your company, you can back
+its development on [Open Collective](https://opencollective.com/meghjs). See
+[FUNDING.md](https://github.com/meghjs/megh/blob/main/FUNDING.md) for how the
+money is used and other ways to help.
+
+---
+
 ## License
 
 MIT © [Tareq Hossain](https://github.com/xtareq)

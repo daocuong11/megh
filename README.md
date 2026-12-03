@@ -9,6 +9,7 @@
 ![npm version](https://img.shields.io/npm/v/@meghjs/core.svg)
 ![CI](https://github.com/meghjs/megh/actions/workflows/ci.yml/badge.svg)
 ![License](https://img.shields.io/npm/l/@meghjs/core.svg)
+[![Open Collective](https://img.shields.io/opencollective/all/meghjs?label=backers)](https://opencollective.com/meghjs)
 
 Megh is a TypeScript-first web framework built on [Fastify](https://fastify.dev)
 for building REST APIs with minimal boilerplate. It comes with decorator-based
@@ -31,6 +32,7 @@ OpenAPI docs, so most apps need no other framework packages.
   - [Operations](#operations): logging, health checks, security, testing
   - [Tooling](#tooling): CLI, scaffolding, AI
 - [Packages](#packages)
+- [Support Megh](#support-megh)
 
 ## Quick start
 
@@ -515,6 +517,16 @@ claude mcp add megh -- npx -y @meghjs/mcp
 | [`@meghjs/ai`](https://www.npmjs.com/package/@meghjs/ai)     | Routes as LLM tools                  |
 | [`@meghjs/mcp`](https://www.npmjs.com/package/@meghjs/mcp)   | MCP server for building Megh apps    |
 | [`@meghjs/data`](https://www.npmjs.com/package/@meghjs/data) | TypeORM and Knex integrations        |
+
+## Support Megh
+
+Megh is free and MIT-licensed. If it helps you or your company, you can back
+its development on [Open Collective](https://opencollective.com/meghjs).
+Funding pays for maintenance, security fixes, documentation and the road to
+1.0. See [FUNDING.md](FUNDING.md) for how the money is used and other ways to
+help.
+
+[![Back Megh on Open Collective](https://opencollective.com/meghjs/donate/button.png?color=blue)](https://opencollective.com/meghjs)
 
 ## Contributing
 

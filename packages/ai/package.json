@@ -4,6 +4,10 @@
   "description": "Turn Megh routes into LLM tools, and run durable agents on Megh queues",
   "author": "Tareq Hossain",
   "license": "MIT",
+  "funding": {
+    "type": "opencollective",
+    "url": "https://opencollective.com/meghjs"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
