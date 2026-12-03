@@ -215,7 +215,7 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     .option("--json", "Print JSON")
     .option(
       "--static",
-      "Scan @ApiController/@Get/@Post/... decorators in src/**/*.controller.ts instead of loading the code",
+      "Scan @Controller/@Get/@Post/... decorators in src/**/*.controller.ts instead of loading the code",
     )
     .addHelpText(
       "after",
@@ -443,7 +443,7 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     .option("--orm", "With -m, back the service with Megh ORM (the default)")
     .option("--typeorm", "With -m, back the service with a TypeORM repository and entity")
     .option("--root <dir>", "Folder under src/ to write to (also -rt)")
-    .option("--base-path", "Use @ApiController without a path prefix")
+    .option("--base-path", "Use @Controller without a path prefix")
     .action(async (name: string, o) => {
       await review(o, () => makeController(name, { cwd: cwd(), ...o }));
     });

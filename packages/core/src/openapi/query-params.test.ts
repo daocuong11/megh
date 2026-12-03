@@ -10,7 +10,7 @@ import {
 } from "class-validator";
 import { Type } from "class-transformer";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get } from "../http/route-methods";
 import { Query } from "../http/params";
 import { OpenApi } from "./openapi";
@@ -34,7 +34,7 @@ class QpListQuery {
   sort!: string;
 }
 
-@ApiController("/qp")
+@Controller("/qp")
 class QpController {
   @Get("/dto")
   dto(@Query() query: QpListQuery, @Query("user_id") userId: number) {

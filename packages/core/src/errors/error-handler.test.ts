@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MeghApplication } from "../core/application";
 import { MeghTest } from "../core/testing";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get, Post } from "../http/route-methods";
 import { Body } from "../http/params";
 import { AppService } from "../common/decorators";
@@ -61,7 +61,7 @@ class PaymentFilter implements ExceptionFilter {
 }
 
 @UseFilters(PaymentFilter)
-@ApiController("/e")
+@Controller("/e")
 class ErrorsController {
   @Get("/missing")
   missing() {

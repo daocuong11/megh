@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { IsOptional, IsString, ValidateNested } from "class-validator";
 import { Type } from "class-transformer";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get, Post } from "../http/route-methods";
 import { Body } from "../http/params";
 import { OpenApi } from "./openapi";
@@ -163,7 +163,7 @@ describe("buildRequestBody", () => {
   });
 });
 
-@ApiController("/rb")
+@Controller("/rb")
 class RbController {
   @Post("/dto")
   createFromDto(@Body() body: RbCreateUserDto) {

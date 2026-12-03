@@ -45,10 +45,10 @@ export class CreateUserDto {
 Type the `@Body()` parameter with the DTO — that is all that is needed:
 
 ```ts [controllers/users.controller.ts]
-import { ApiController, Post, Body } from '@meghjs/core';
+import { Controller, Post, Body } from '@meghjs/core';
 import { CreateUserDto } from '../dtos/create-user.dto';
 
-@ApiController('/users')
+@Controller('/users')
 export class UsersController {
   @Post()
   create(@Body() body: CreateUserDto) {

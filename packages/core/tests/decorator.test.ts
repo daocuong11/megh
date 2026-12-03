@@ -1,19 +1,19 @@
 import "reflect-metadata";
 import { describe, expect, it } from "vitest";
-import { ApiController } from "../src/common/decorators";
+import { Controller } from "../src/common/decorators";
 import {
   CONTROLLER_META_KEY,
   getRegisteredControllers,
-  isApiController,
+  isController,
 } from "../src/common/container";
 import { Container } from "../src/di";
 
-@ApiController({
+@Controller({
   path: "/home",
 })
 class HomeController {}
 
-@ApiController({
+@Controller({
   name: "Products",
 })
 class ProductController {}
@@ -24,8 +24,8 @@ describe("All decorator test", () => {
       expect(getRegisteredControllers()).toEqual(
         expect.arrayContaining([HomeController, ProductController]),
       );
-      expect(isApiController(HomeController)).toBe(true);
-      expect(isApiController(ProductController)).toBe(true);
+      expect(isController(HomeController)).toBe(true);
+      expect(isController(ProductController)).toBe(true);
     });
 
     it("should have options ", () => {
@@ -36,7 +36,9 @@ describe("All decorator test", () => {
         path: "/home",
         options: { path: "/home" },
       });
-      expect(Reflect.getMetadata(CONTROLLER_META_KEY, ProductController)).toEqual({
+      expect(
+        Reflect.getMetadata(CONTROLLER_META_KEY, ProductController),
+      ).toEqual({
         type: "api",
         path: "/",
         options: { name: "Products" },

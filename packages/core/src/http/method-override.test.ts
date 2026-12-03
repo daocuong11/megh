@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IsString, MinLength } from "class-validator";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "./controller";
+import { Controller } from "./controller";
 import { Delete, Get, Patch, Post, Put } from "./route-methods";
 import { Body, Param } from "./params";
 import { UploadFile } from "./multipart";
@@ -14,7 +14,7 @@ class TitleDto {
   title!: string;
 }
 
-@ApiController("/items")
+@Controller("/items")
 class ItemsController {
   @Post()
   create(@Body() body: TitleDto) {

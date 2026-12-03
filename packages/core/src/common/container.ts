@@ -39,6 +39,6 @@ export function getRegisteredControllers(): Function[] {
 
 export const API_CONTROLLER_METADATA_KEY = Symbol("apiController");
 
-export function isApiController(target: Function): boolean {
+export function isController(target: Function): boolean {
   return Reflect.getMetadata(API_CONTROLLER_METADATA_KEY, target) === true;
 }

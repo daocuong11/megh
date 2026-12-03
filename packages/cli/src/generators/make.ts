@@ -522,7 +522,7 @@ export function makeController(name: string, opts: MakeControllerOptions = {}): 
     spec = () => renderSpec(kind, file, { ClassName: n.className, route });
   }
   if (opts.basePath) {
-    content = content.replace(/@ApiController\s*\(([^)]*)\)/, "@ApiController");
+    content = content.replace(/@Controller\s*\(([^)]*)\)/, "@Controller");
   }
   write(file, content, opts.force, "Controller", projectRoot);
   writeTest(file, spec, opts, projectRoot);
@@ -1030,7 +1030,7 @@ function specForExisting(file: string, kind: TestKind | undefined): string {
   }
 
   if (kind === "controller" && ClassName) {
-    const route = source.match(/@ApiController\(\s*['"`]\/?([^'"`]*)['"`]/)?.[1] ?? "";
+    const route = source.match(/@Controller\(\s*['"`]\/?([^'"`]*)['"`]/)?.[1] ?? "";
     const ctor = source.match(/constructor\(\s*private\s+readonly\s+(\w+)\s*:\s*(\w+)/);
     const paginated = source.match(/Paginated\((\w+)\)/)?.[1];
     const plural = source.match(/List(\w+)Query/)?.[1];
