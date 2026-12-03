@@ -60,6 +60,8 @@ import { AutoControllerOptions, IResponse } from "./types";
 
 import { CacheManager } from "../observability/cache";
 import { Mailer } from "../mail/mailer";
+import { Storage } from "../storage/storage";
+import type { StorageConfig } from "../storage/types";
 import { Hash } from "../hashing/hash";
 import type { HashingConfig } from "../hashing/types";
 import { Messaging } from "../messaging/bus";
@@ -171,6 +173,7 @@ export class MeghApplication implements IMeghApplication {
   private vite: Vite | undefined;
   private usesCache = false;
   private usesMail = false;
+  private usesStorage = false;
   private usesMessaging = false;
   private usesSecurityHeaders = false;
   private usesCompression = false;
@@ -401,6 +404,37 @@ export class MeghApplication implements IMeghApplication {
       Mailer.configure(options as MailConfig | undefined);
     }
     this.usesMail = true;
+    return this;
+  }
+
+  /**
+   * Set the storage disks: inject `Storage` (or a disk with
+   * `@InjectDisk('s3')`) to read and write files on them.
+   *
+   *   app.useStorage({
+   *     default: 'local',
+   *     disks: {
+   *       local: { driver: 'local', root: 'storage' },
+   *       s3: { driver: 's3', bucket: 'uploads', region: 'eu-west-1' },
+   *     },
+   *   })
+   *   app.useStorage(StorageSettings) // an @AppConfig class returning StorageConfig
+   *
+   * Throws at startup when a disk's settings are invalid.
+   */
+  useStorage(options?: StorageConfig | Constructor<MeghConfig<StorageConfig>>) {
+    if (
+      typeof options === "function" &&
+      options.prototype != null &&
+      typeof options.prototype.config === "function"
+    ) {
+      Storage.configure(
+        GetConfig(options as Constructor<MeghConfig<StorageConfig>>),
+      );
+    } else {
+      Storage.configure(options as StorageConfig | undefined);
+    }
+    this.usesStorage = true;
     return this;
   }
 
@@ -1234,6 +1268,16 @@ export class MeghApplication implements IMeghApplication {
         internalLogger("app").error(
           { err },
           "Closing the mail transports failed",
+        );
+      }
+    }
+    if (this.usesStorage) {
+      try {
+        await Storage.close();
+      } catch (err) {
+        internalLogger("app").error(
+          { err },
+          "Closing the storage disks failed",
         );
       }
     }
