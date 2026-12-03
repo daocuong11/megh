@@ -283,6 +283,14 @@ existing code.
 - **CLI.** `megh make:messaging` writes the migration for `megh_outbox`,
   `megh_locks` and `megh_dedupe`. `megh messaging:failed` lists, retries and
   discards dead letters.
+- **Storage disks.** `app.useStorage()` sets up named disks: `local`, `s3`
+  (and S3-compatible services such as R2, MinIO, Spaces, B2 and Wasabi),
+  `azure` and `gcs`, each with `put`, `get`, `list`, `url`,
+  `temporaryUrl` and more. Inject `Storage` or `@InjectDisk('s3')`, and use
+  `Storage.fake()` in tests. `FileStorage.save()` takes a `disk` option, and
+  its result now also has `path` and `disk`. Once you call `useStorage()`,
+  uploads that name no disk go to the default disk instead of `<cwd>/public`,
+  unless `configure({ baseDir })` was called. See [Storage](/advanced/storage).
 - **Secure defaults.** In production, Megh refuses non-TLS URLs to remote
   brokers (unless `allowInsecure`), the memory transport for distributed
   listeners, and messages over 256 KiB.

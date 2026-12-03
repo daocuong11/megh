@@ -50,6 +50,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Scheduler', link: '/advanced/scheduler' },
       { text: 'Caching', link: '/advanced/caching' },
       { text: 'File Uploads', link: '/advanced/file-uploads' },
+      { text: 'Storage', link: '/advanced/storage' },
       { text: 'Views', link: '/advanced/views' },
       { text: 'Vite', link: '/advanced/vite' },
       { text: 'Inertia.js', link: '/advanced/inertia' },
