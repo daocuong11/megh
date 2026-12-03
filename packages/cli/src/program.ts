@@ -18,6 +18,7 @@ import {
   makeMail,
   makeQueue,
   makeTask,
+  makeAgent,
   makeWorker,
   makeMiddleware,
   makeMigration,
@@ -509,6 +510,16 @@ export function createProgram(run: RunOptions = {}): { program: Command; exitCod
     .option("--root <dir>", "Folder under src/ to write to (also -rt)")
     .action((name: string, o) => {
       makeTask(name, { cwd: cwd(), ...o });
+    });
+
+  make("make:agent", ["m:agent"], "Create an @Agent (an LLM agent run on a queue) in src/agents/<name>.agent.ts")
+    .option("-p, --provider <provider>", "Model provider: anthropic (default) or openai")
+    .option("-m, --model <id>", "Model ID (default for anthropic: claude-sonnet-5-5)")
+    .option("-q, --queue <name>", "Queue its steps run on (default: agents)")
+    .option("-t, --tags <tags>", "Tags of the @Tool routes it may call, comma-separated (default: kebab-case name)")
+    .option("--root <dir>", "Folder under src/ to write to (also -rt)")
+    .action((name: string, o) => {
+      makeAgent(name, { cwd: cwd(), ...o });
     });
 
   make("make:view", ["m:v"], "Create a view in views/<name>.megh.html (pages.about or pages/about)", false)

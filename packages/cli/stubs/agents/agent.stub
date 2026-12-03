@@ -1,0 +1,34 @@
+import { Agent, MeghAgent } from '@meghjs/ai';
+
+/** What `agents.start({ClassName}, input)` takes. */
+export type {Base}Input = {
+  id: string; // replace with what the agent needs
+};
+
+/**
+ * The "{AgentName}" agent. Each run happens on the "{QueueName}" queue, one
+ * step (a model call and its tool calls) per job, saved after every step.
+ *
+ * Register it in src/app.ts: `app.useAgents([{ClassName}])`.
+ * Then inject AgentRunner and start a run as the signed-in user:
+ *
+ * @example
+ * constructor(private readonly agents: AgentRunner) {}
+ *
+ * const run = await this.agents.start({ClassName}, { id }, { user });
+ */
+@Agent({
+  name: '{AgentName}',
+  model: { provider: '{Provider}', id: '{ModelId}' },
+  system: 'Describe the job here: what to do, which tools to use first and when to stop.',
+  // The @Tool routes this agent may call. Tools run as the user who started the run.
+  tools: { tags: ['{Tag}'] },
+  limits: { steps: 20, tokens: 200_000, duration: '15m', toolCalls: 50 },
+  queue: '{QueueName}',
+})
+export class {ClassName} extends MeghAgent<{Base}Input> {
+  /** The first message of a run. */
+  prompt(input: {Base}Input) {
+    return `Handle item ${input.id}.`;
+  }
+}
