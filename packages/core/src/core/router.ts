@@ -36,6 +36,7 @@ import { MethodParamMeta, IRequest, FuncRoute } from "./types";
 import {
   BadRequestException,
   ForbiddenException,
+  NotFoundException,
   UnauthorizedException,
   ValidationErrorException,
 } from "../errors/http-exceptions";
@@ -64,7 +65,14 @@ import { contentDisposition } from "../common/utils/path-utils";
 import { MeghMiddleware } from "../http/middleware";
 import { REQUEST_METADATA_KEY } from "../http/controller";
 import { HTTP_CODE_META_KEY } from "../http/route-methods";
-import { HTTP_STATUS_KEY, HttpResult, OkStream } from "../http/results";
+import {
+  FileResult,
+  HTTP_STATUS_KEY,
+  HttpResult,
+  OkStream,
+} from "../http/results";
+import fs from "fs";
+import nodePath from "path";
 import { OpenApiOptions } from "../openapi/openapi";
 import {
   AUTHORIZED_EXTENSION,
@@ -82,7 +90,7 @@ import {
   QUERY_PARAMS_EXTENSION,
 } from "../openapi/query-params";
 import mime from "mime";
-import { HTTPMethods, FastifyInstance } from "fastify";
+import { HTTPMethods, FastifyInstance, FastifyReply } from "fastify";
 import { ViewResult, sendView } from "../view/result";
 import { InertiaResult } from "../inertia/result";
 import { sendInertia } from "../inertia/protocol";
@@ -248,6 +256,7 @@ function sendResult(res: any, result: any, httpCode?: number) {
     for (const [name, value] of Object.entries(result.headers)) {
       res.header(name, value);
     }
+    if (result instanceof FileResult) return sendFile(res, result);
     if (result instanceof OkStream) {
       const { contentType, filename } = result.options;
       res.header(
@@ -314,6 +323,46 @@ function sendResult(res: any, result: any, httpCode?: number) {
   }
 
   return res.send(result);
+}
+
+/**
+ * Send a `Results.File` / `Results.Download`. A path is checked first, so a
+ * missing file answers 404 instead of failing mid-stream. Headers the route
+ * set with `.header()` win over the ones worked out here.
+ */
+async function sendFile(res: FastifyReply, result: FileResult) {
+  const { source, options } = result;
+  let body: unknown = source;
+  let name = options.filename;
+  if (typeof source === "string") {
+    const file = nodePath.resolve(source);
+    const stat = await fs.promises.stat(file).catch(() => null);
+    if (!stat?.isFile()) throw new NotFoundException("File not found.");
+    name ??= nodePath.basename(file);
+    if (!result.headers["content-length"])
+      res.header("Content-Length", stat.size);
+    body = fs.createReadStream(file);
+  } else if (source instanceof Uint8Array && !Buffer.isBuffer(source)) {
+    body = Buffer.from(source.buffer, source.byteOffset, source.byteLength);
+  }
+  if (!result.headers["content-type"]) {
+    res.header(
+      "Content-Type",
+      options.contentType ||
+        (name && mime.getType(name)) ||
+        "application/octet-stream",
+    );
+  }
+  if (!result.headers["content-disposition"] && (name || !options.inline)) {
+    const disposition = contentDisposition(name ?? "file");
+    res.header(
+      "Content-Disposition",
+      options.inline
+        ? disposition.replace(/^attachment/, "inline")
+        : disposition,
+    );
+  }
+  return res.send(body);
 }
 
 // ---------------------------------------------------------------------------

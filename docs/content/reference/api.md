@@ -211,11 +211,19 @@ Guide: [Controllers](/core-concept/controller).
 | Export | Kind | Description |
 | --- | --- | --- |
 | `Results` | class | Static factories for route results (below). |
-| `HttpResult` | abstract class | Base class for values that control status, headers and body. |
+| `HttpResult` | abstract class | Base class for values that control status, headers and body. Has `header(name, value)` and `withHeaders(headers)`, which return the result. |
 | `Ok` | class | `200 { data }`. |
 | `Created` | class | `201 { data }`. |
+| `Accepted` | class | `202 { data }`, or an empty body without data. |
 | `NoContent` | class | `204` with an empty body. |
 | `NotFound` | class | `404 { code, status, message }`. |
+| `ErrorResult` | class | Any 4xx or 5xx with the error handler's body; made by `Results.BadRequest`, `Results.Error` and the others. |
+| `ErrorBody` | type | `{ code: number; status: "Error"; message: string; errors?: unknown; data?: D }`. |
+| `JsonResult` | class | Any JSON value with any status, no `{ data }` wrapper. |
+| `ContentResult` | class | A string with its own content type; made by `Results.Text` and `Results.Html`. |
+| `StatusResult` | class | A status code with no body. |
+| `FileResult` | class | A file from a path, Buffer or stream; made by `Results.File` and `Results.Download`. A missing path answers 404. |
+| `FileResultOptions` | type | `{ filename?: string; contentType?: string; inline?: boolean }`. |
 | `OkStream` | class | `200` with a stream body. |
 | `RedirectResult` | class | A 3xx with `Location`; made by `Results.Redirect(url, statusCode?)`. |
 | `OkStreamOptions` | type | `{ contentType?: string; filename?: string }`. With `filename`, the stream is sent as an attachment. |
@@ -223,11 +231,27 @@ Guide: [Controllers](/core-concept/controller).
 
 ```ts
 Results.Ok<T>(data: T): Ok<T>
-Results.Created<T>(data: T): Created<T>
+Results.Created<T>(data: T, location?: string): Created<T>
+Results.Accepted<T>(data?: T): Accepted<T>
 Results.NoContent(): NoContent
-Results.NotFound<T>(message: T): NotFound<T>
+Results.NotFound<T>(message: T = "Not Found"): NotFound<T>
+Results.BadRequest(message = "Bad Request", errors?: unknown): ErrorResult
+Results.Unauthorized(message = "Unauthorized"): ErrorResult
+Results.Forbidden(message = "Forbidden"): ErrorResult
+Results.Conflict(message = "Conflict"): ErrorResult
+Results.UnprocessableEntity(message = "Unprocessable Entity", errors?: unknown): ErrorResult
+Results.TooManyRequests(message = "Too Many Requests", retryAfter?: number): ErrorResult
+Results.Error<D>(statusCode: number, message: string, data?: D): ErrorResult<D>
+Results.Json<T>(body: T, statusCode = 200): JsonResult<T>
+Results.Text(text: string, statusCode = 200): ContentResult
+Results.Html(html: string, statusCode = 200): ContentResult
+Results.Status(statusCode: number): StatusResult
+Results.File(source: string | Buffer | Uint8Array | Readable, options?: FileResultOptions): FileResult
+Results.Download(source: string | Buffer | Uint8Array | Readable, filename?: string, options?: { contentType?: string }): FileResult
 Results.Redirect(url: string, statusCode = 302): RedirectResult
 Results.OkStream(stream: Readable, options?: OkStreamOptions): OkStream
+Results.View(name: string, data?: object, statusCode?: number): ViewResult
+Results.Inertia(component: string, props?: InertiaProps): InertiaResult
 ```
 
 ### HttpResponse

@@ -335,6 +335,13 @@ Existing users' hashes are upgraded the next time they sign in if you add the
 
 ## New in 0.8.0
 
+- **More `Results`.** `Accepted`, `Created(data, location)`, error results
+  with the error handler's body (`BadRequest`, `Unauthorized`, `Forbidden`,
+  `Conflict`, `UnprocessableEntity`, `TooManyRequests`, `Error(status, ...)`),
+  raw bodies (`Json`, `Text`, `Html`, `Status`), and files (`File` shows one
+  in the browser, `Download` downloads it, from a path, Buffer or stream).
+  Every result takes `.header(name, value)`. See
+  [Returning responses](/getting-started/usage#returning-responses).
 - **Hashing.** `Hash` (injectable, or `Hash.make()` / `hash.make()`) hashes
   and checks passwords with scrypt (the default, no install), bcrypt or
   argon2id. `app.useHashing({ driver: 'argon2' })` picks the driver, and
