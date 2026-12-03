@@ -71,6 +71,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Queue', link: '/advanced/queue' },
       { text: 'Scheduler', link: '/advanced/scheduler' },
       { text: 'Mail', link: '/advanced/mail' },
+      { text: 'Notifications', link: '/advanced/notifications' },
     ],
   },
   {
@@ -94,6 +95,8 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'Testing', link: '/advanced/testing' },
       { text: 'Logging', link: '/advanced/logging' },
+      { text: 'Tracing', link: '/advanced/tracing' },
+      { text: 'Monitoring', link: '/advanced/monitoring' },
       { text: 'Health Checks', link: '/advanced/health' },
       { text: 'Deployment', link: '/production/deployment' },
     ],
