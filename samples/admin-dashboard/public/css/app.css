@@ -1,0 +1,297 @@
+/*
+ * Megh Admin theme, on top of Bulma 1.
+ *
+ * Colours come from the Megh logo: the cloud blues (#016AD3 → #3AB3F4) and
+ * the red accent (#E40205). Components (buttons,
+ * cards, forms, tables, tags) borrow from big storefront UIs: flat bordered
+ * cards, pill buttons, inset inputs and compact type. The layout is a
+ * navbar, a sidebar and the content.
+ *
+ * Light and dark: Bulma reads <html data-theme="light|dark">, and follows
+ * the OS when the attribute is absent. The tokens below do the same.
+ */
+
+/* ---------- tokens: light ---------- */
+:root {
+  --megh-blue-900: #013f80;
+  --megh-blue-700: #016ad3;
+  --megh-blue-500: #0183ef;
+  --megh-blue-300: #3ab3f4;
+  --megh-red: #e40205;
+  --megh-gradient: linear-gradient(135deg, #016ad3 0%, #0183ef 45%, #3ab3f4 100%);
+
+  /* Header and strip stay dark in both themes. */
+  --app-header: #0a1624;
+  --app-header-2: #12263c;
+  --app-header-text: #ffffff;
+  --app-header-muted: #b7c6d6;
+
+  --app-page: #eef1f4;
+  --app-card: #ffffff;
+  --app-card-border: #d5d9dd;
+  --app-card-shadow: 0 1px 2px rgba(15, 17, 17, 0.06);
+  --app-muted: #565959;
+  --app-input-border: #a6a6a6;
+  --app-input-shadow: inset 0 1px 2px rgba(15, 17, 17, 0.15);
+  --app-hover: #f3f6f9;
+  --app-secondary-btn: #ffffff;
+  --app-secondary-btn-border: #d5d9dd;
+  --app-link: var(--megh-blue-700);
+  --app-link-hover: var(--megh-red);
+  --app-input-bg: #ffffff;
+  color-scheme: light; /* native controls (checkboxes, scrollbars) follow the theme */
+
+  /* Bulma: the Megh blue as primary and link colour, tighter radius, Arial-like type. */
+  --bulma-primary-h: 210deg;
+  --bulma-primary-s: 99%;
+  --bulma-primary-l: 42%;
+  --bulma-link-h: 210deg;
+  --bulma-link-s: 99%;
+  --bulma-link-l: 42%;
+  --bulma-info-h: 201deg;
+  --bulma-info-s: 89%;
+  --bulma-info-l: 59%;
+  --bulma-danger-h: 359deg;
+  --bulma-danger-s: 98%;
+  --bulma-danger-l: 45%;
+  --bulma-family-primary: "Helvetica Neue", Arial, Helvetica, sans-serif;
+  --bulma-radius: 8px;
+  --bulma-radius-small: 4px;
+  --bulma-radius-medium: 8px;
+  --bulma-radius-large: 8px;
+  --bulma-scheme-h: 210;
+  --bulma-scheme-s: 12%;
+}
+
+/* ---------- tokens: dark (OS setting, unless the user picked light) ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --app-header: #060d16;
+    --app-header-2: #0d1a29;
+    --app-page: #0f1419;
+    --app-card: #182029;
+    --app-card-border: #2a3542;
+    --app-card-shadow: none;
+    --app-muted: #9aa7b4;
+    --app-input-border: #3a4756;
+    --app-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+    --app-hover: #1f2a36;
+    --app-secondary-btn: #1f2a36;
+    --app-secondary-btn-border: #3a4756;
+    --app-link: var(--megh-blue-300);
+    --app-link-hover: #ff5a5c;
+    --app-input-bg: #10161d;
+    --bulma-link-h: 201deg;
+    --bulma-link-s: 89%;
+    --bulma-link-l: 59%;
+  }
+}
+
+/* ---------- tokens: dark (picked in the header) ---------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --app-header: #060d16;
+  --app-header-2: #0d1a29;
+  --app-page: #0f1419;
+  --app-card: #182029;
+  --app-card-border: #2a3542;
+  --app-card-shadow: none;
+  --app-muted: #9aa7b4;
+  --app-input-border: #3a4756;
+  --app-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  --app-hover: #1f2a36;
+  --app-secondary-btn: #1f2a36;
+  --app-secondary-btn-border: #3a4756;
+  --app-link: var(--megh-blue-300);
+  --app-link-hover: #ff5a5c;
+  --app-input-bg: #10161d;
+  --bulma-link-h: 201deg;
+  --bulma-link-s: 89%;
+  --bulma-link-l: 59%;
+}
+
+/* ---------- base ---------- */
+html, body { background: var(--app-page); }
+body { font-size: 14px; line-height: 1.45; min-height: 100vh; display: flex; flex-direction: column; }
+a { color: var(--app-link); }
+a:hover { color: var(--app-link-hover); text-decoration: underline; }
+.muted { color: var(--app-muted); }
+/* ---------- layout: navbar on top, sidebar on the left, content ---------- */
+.app { flex: 1; display: flex; min-height: 0; }
+.page { flex: 1; min-width: 0; padding: 1.5rem 2rem 3rem; }
+.page-title { font-size: 1.75rem; font-weight: 400; margin-bottom: .25rem; }
+.page-subtitle { color: var(--app-muted); margin-bottom: 1.25rem; }
+
+/* ---------- navbar ---------- */
+.app-header {
+  background: var(--app-header); color: var(--app-header-text);
+  display: flex; align-items: center; gap: .5rem; padding: .4rem .75rem; min-height: 60px;
+}
+.header-spacer { flex: 1; }
+.header-box {
+  display: flex; align-items: center; gap: .4rem; padding: .35rem .5rem; color: var(--app-header-text);
+  border: 1px solid transparent; border-radius: 3px; background: none; cursor: pointer; font: inherit;
+  white-space: nowrap; text-decoration: none;
+}
+.header-box:hover { border-color: var(--app-header-text); color: var(--app-header-text); text-decoration: none; }
+.header-box .line-1 { display: block; font-size: 12px; color: var(--app-header-muted); line-height: 1.1; }
+.header-box .line-2 { display: block; font-size: 14px; font-weight: 700; line-height: 1.2; }
+.brand img { height: 36px; width: auto; }
+.brand .brand-name { font-size: 1.15rem; font-weight: 700; letter-spacing: -.01em; color: var(--megh-blue-300); }
+
+/* Account dropdown, opened on hover or focus. */
+.account { position: relative; }
+.account-menu {
+  display: none; position: absolute; right: 0; top: 100%; z-index: 30; min-width: 240px; padding: .75rem;
+  background: var(--app-card); color: var(--bulma-text); border: 1px solid var(--app-card-border);
+  border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
+}
+.account:hover .account-menu, .account:focus-within .account-menu { display: block; }
+.account-menu a { display: block; padding: .3rem 0; }
+.account-menu hr { margin: .5rem 0; background: var(--app-card-border); height: 1px; }
+
+/* ---------- sidebar ---------- */
+.sidebar {
+  width: 240px; flex-shrink: 0; padding: 1.25rem .75rem;
+  background: var(--app-card); border-right: 1px solid var(--app-card-border);
+}
+.sidebar-label {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--app-muted); margin: 1rem .75rem .4rem;
+}
+.sidebar-label:first-child { margin-top: 0; }
+.sidebar-link {
+  display: flex; align-items: center; gap: .6rem; padding: .5rem .75rem; margin-bottom: 2px;
+  border-radius: 8px; color: var(--bulma-text); font-size: 14px;
+}
+.sidebar-link:hover { background: var(--app-hover); color: var(--bulma-text-strong); text-decoration: none; }
+.sidebar-link.is-active {
+  background: color-mix(in srgb, var(--megh-blue-500) 12%, transparent); color: var(--app-link);
+  font-weight: 700; box-shadow: inset 3px 0 0 var(--megh-blue-500);
+}
+.sidebar-link i { color: var(--app-muted); }
+.sidebar-link.is-active i { color: var(--app-link); }
+
+.avatar {
+  width: 2rem; height: 2rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: .75rem; font-weight: 700; color: #fff; background: var(--megh-gradient); flex-shrink: 0;
+}
+
+/* ---------- cards ---------- */
+.box, .card {
+  background: var(--app-card); border: 1px solid var(--app-card-border); border-radius: 8px;
+  box-shadow: var(--app-card-shadow); color: inherit;
+}
+.card-tile { display: flex; flex-direction: column; height: 100%; padding: 1.1rem 1.25rem; }
+.card-tile h2 { font-size: 1.15rem; font-weight: 700; margin-bottom: .75rem; }
+.card-tile .card-tile-footer { margin-top: auto; padding-top: .75rem; font-size: 13px; }
+.stat { display: flex; align-items: center; gap: 1rem; }
+.stat-icon {
+  width: 3rem; height: 3rem; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--megh-blue-500) 14%, transparent); color: var(--app-link); font-size: 1.2rem;
+}
+.stat-icon.is-red { background: color-mix(in srgb, var(--megh-red) 14%, transparent); color: var(--app-link-hover); }
+.stat-value { font-size: 1.9rem; font-weight: 400; line-height: 1; }
+.stat-label { color: var(--app-muted); font-size: 13px; }
+
+/* ---------- buttons: pills ---------- */
+.button { border-radius: 999px; font-size: 13px; height: auto; padding: .45rem 1.1rem; }
+.button.is-small { font-size: 12px; padding: .3rem .8rem; }
+.button:not(.is-primary):not(.is-danger):not(.is-info):not(.is-success):not(.is-warning):not(.is-text) {
+  background: var(--app-secondary-btn); border: 1px solid var(--app-secondary-btn-border);
+  box-shadow: 0 2px 5px rgba(15, 17, 17, .08); color: inherit;
+}
+.button:not(.is-primary):not(.is-danger):not(.is-info):not(.is-success):not(.is-warning):not(.is-text):hover {
+  background: var(--app-hover);
+}
+.button.is-primary { background: var(--megh-gradient); border: 1px solid var(--megh-blue-700); color: #fff; }
+.button.is-primary:hover { filter: brightness(1.07); color: #fff; }
+.button.is-danger.is-light { border: 1px solid color-mix(in srgb, var(--megh-red) 35%, transparent); }
+
+/* ---------- forms ---------- */
+.input, .textarea, .select select {
+  border-radius: 4px; border-color: var(--app-input-border); box-shadow: var(--app-input-shadow); font-size: 14px;
+}
+.input:focus, .textarea:focus, .select select:focus {
+  border-color: var(--megh-blue-500); box-shadow: 0 0 0 3px color-mix(in srgb, var(--megh-blue-300) 45%, transparent);
+}
+.label { font-size: 13px; font-weight: 700; }
+.checkbox { font-size: 14px; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--megh-blue-500); }
+.page, .columns, .column { min-width: 0; }
+.help { font-size: 12px; }
+.help.is-danger::before { content: "! "; font-weight: 700; }
+
+/* ---------- tables ---------- */
+.table { background: transparent; font-size: 14px; }
+.table thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--app-muted); border-bottom-width: 1px; }
+.table td, .table th { border-color: var(--app-card-border); vertical-align: middle; }
+.table.is-hoverable tbody tr:hover { background: var(--app-hover) !important; }
+.tag { border-radius: 4px; font-size: 11px; font-weight: 700; }
+.tag.is-brand { background: color-mix(in srgb, var(--megh-blue-500) 15%, transparent); color: var(--app-link); }
+.tag.is-accent { background: var(--megh-red); color: #fff; }
+
+.input, .textarea { background: var(--app-input-bg); color: var(--bulma-text-strong); }
+.input.is-danger, .textarea.is-danger { background: var(--app-input-bg); border-color: var(--megh-red); }
+
+/* ---------- notifications: a tinted card with a coloured edge ---------- */
+.notification {
+  border-radius: 8px; border: 1px solid; border-left-width: 6px; font-size: 14px;
+  background: var(--app-card) !important; color: var(--bulma-text-strong) !important; padding: .9rem 1.1rem;
+}
+.notification.is-success { border-color: #067d62; background: color-mix(in srgb, #067d62 10%, var(--app-card)) !important; }
+.notification.is-danger { border-color: var(--megh-red); background: color-mix(in srgb, var(--megh-red) 9%, var(--app-card)) !important; }
+.notification.is-danger::before { content: "\f071"; font: var(--fa-font-solid); color: var(--megh-red); margin-right: .5rem; }
+.notification.is-success::before { content: "\f058"; font: var(--fa-font-solid); color: #067d62; margin-right: .5rem; }
+
+/* ---------- guest pages (login, sign-up, errors) ---------- */
+.guest { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 1.5rem 1rem 3rem; }
+.guest-logo { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; color: inherit; text-decoration: none; }
+.guest-logo:hover { text-decoration: none; color: inherit; }
+.guest-logo img { height: 40px; }
+.guest-logo strong { font-size: 1.5rem; }
+.guest-card { width: 100%; max-width: 380px; padding: 1.25rem 1.5rem; }
+.guest-card h1 { font-size: 1.6rem; font-weight: 400; margin-bottom: 1rem; }
+.guest-divider { width: 100%; max-width: 380px; display: flex; align-items: center; gap: .75rem; margin: 1.25rem 0 .75rem; color: var(--app-muted); font-size: 12px; }
+.guest-divider::before, .guest-divider::after { content: ""; flex: 1; height: 1px; background: var(--app-card-border); }
+.guest-below { width: 100%; max-width: 380px; }
+.guest-theme { position: fixed; top: .75rem; right: .75rem; }
+.guest-theme .header-box { color: inherit; }
+.guest-theme .header-box .line-1 { color: var(--app-muted); }
+.guest-below .notification { margin-bottom: .75rem; }
+.brand-divider { width: 1px; align-self: stretch; margin: .2rem .15rem; background: currentColor; opacity: .35; }
+.guest-theme .header-box:hover { border-color: var(--app-card-border); color: inherit; }
+
+/* ---------- permission checkbox grid (role form) ---------- */
+.permission-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem; }
+.permission-group { border: 1px solid var(--app-card-border); border-radius: 8px; padding: .75rem .9rem; }
+.permission-group-title {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--app-muted);
+  margin-bottom: .4rem;
+}
+.permission-option { display: flex; align-items: flex-start; gap: .5rem; padding: .3rem 0; }
+.permission-option input { margin-top: .2rem; }
+.permission-name { display: block; }
+.permission-slug { font-size: 11px; background: none; padding: 0; color: var(--app-muted); }
+.permission-option input:disabled + span { opacity: .8; }
+
+/* ---------- dashboard chart ---------- */
+.bars { display: flex; align-items: flex-end; gap: 6px; height: 180px; }
+.bar { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.bar-fill { width: 100%; background: var(--megh-gradient); border-radius: 4px 4px 0 0; }
+.bar-count { font-size: 11px; color: var(--app-muted); }
+.bar-label { font-size: 10px; color: var(--app-muted); height: 1rem; white-space: nowrap; overflow: visible; width: 0; display: flex; justify-content: center; }
+.progress.is-brand::-webkit-progress-value { background: var(--megh-gradient); }
+.progress.is-brand::-moz-progress-bar { background: var(--megh-gradient); }
+
+/* ---------- small screens ---------- */
+@media (max-width: 768px) {
+  /* The sidebar becomes a row of links above the content. */
+  .app { flex-direction: column; }
+  .sidebar { width: auto; display: flex; flex-wrap: wrap; gap: .25rem; padding: .5rem; border-right: 0; border-bottom: 1px solid var(--app-card-border); }
+  .sidebar-label { display: none; }
+  .sidebar-link { margin: 0; padding: .4rem .65rem; }
+  .header-box .line-1, .hide-mobile { display: none; }
+  .page { padding: 1rem .75rem 2rem; }
+}

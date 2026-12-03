@@ -1,0 +1,29 @@
+{{-- Each link shows when the user has its permission (src/auth/permissions.ts). --}}
+<aside class="sidebar">
+  <p class="sidebar-label">General</p>
+  <a href="/dashboard" class="sidebar-link {{ active === 'dashboard' ? 'is-active' : '' }}">
+    <i class="fas fa-gauge fa-fw"></i> Dashboard
+  </a>
+  <a href="/profile" class="sidebar-link {{ active === 'profile' ? 'is-active' : '' }}">
+    <i class="fas fa-user fa-fw"></i> Your profile
+  </a>
+
+  @if(auth.can('users.view', 'roles.manage', 'permissions.manage'))
+    <p class="sidebar-label">Administration</p>
+  @endif
+  @can('users.view')
+    <a href="/users" class="sidebar-link {{ active === 'users' ? 'is-active' : '' }}">
+      <i class="fas fa-users fa-fw"></i> Users
+    </a>
+  @endcan
+  @can('roles.manage')
+    <a href="/roles" class="sidebar-link {{ active === 'roles' ? 'is-active' : '' }}">
+      <i class="fas fa-user-shield fa-fw"></i> Roles
+    </a>
+  @endcan
+  @can('permissions.manage')
+    <a href="/permissions" class="sidebar-link {{ active === 'permissions' ? 'is-active' : '' }}">
+      <i class="fas fa-key fa-fw"></i> Permissions
+    </a>
+  @endcan
+</aside>

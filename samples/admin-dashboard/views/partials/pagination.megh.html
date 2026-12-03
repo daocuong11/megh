@@ -1,0 +1,25 @@
+{{-- Page links that keep the current filters: @include('partials.pagination', { meta, query }) --}}
+@if(meta.lastPage > 1)
+  @js
+    const link = (n) => '?' + new URLSearchParams({ ...query, page: String(n) }).toString();
+  @endjs
+  <nav class="pagination is-centered is-small mt-4" aria-label="pagination">
+    @if(meta.prev)
+      <a class="pagination-previous" href="{{ link(meta.prev) }}">Previous</a>
+    @else
+      <a class="pagination-previous is-disabled" aria-disabled="true">Previous</a>
+    @endif
+    @if(meta.next)
+      <a class="pagination-next" href="{{ link(meta.next) }}">Next</a>
+    @else
+      <a class="pagination-next is-disabled" aria-disabled="true">Next</a>
+    @endif
+    <ul class="pagination-list">
+      @for(let n = 1; n <= meta.lastPage; n++)
+        <li>
+          <a class="pagination-link {{ n === meta.page ? 'is-current' : '' }}" href="{{ link(n) }}">{{ n }}</a>
+        </li>
+      @endfor
+    </ul>
+  </nav>
+@endif

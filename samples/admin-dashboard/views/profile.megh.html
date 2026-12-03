@@ -1,0 +1,65 @@
+@extends('layouts.app')
+
+@section('title', 'Your profile')
+
+@section('content')
+  <h1 class="page-title">Your profile</h1>
+  <p class="page-subtitle">Change your name, email or password.</p>
+
+  <div class="columns">
+    <div class="column is-7">
+      <div class="box">
+        <form method="post" action="/profile">
+          @method('PUT')
+
+          <x-field name="name" label="Name" icon="user"
+            :value="form.old('name', auth.user.name)" :error="form.error('name')" />
+          <x-field name="email" label="Email" type="email" icon="envelope"
+            :value="form.old('email', auth.user.email)" :error="form.error('email')" />
+
+          <hr>
+          <p class="has-text-grey mb-4">Leave these blank to keep your password.</p>
+          <x-field name="password" label="New password" type="password" icon="lock" autocomplete="new-password"
+            :error="form.error('password')" />
+          <x-field name="password_confirmation" label="Repeat new password" type="password" icon="lock"
+            autocomplete="new-password" :error="form.error('password_confirmation')" />
+
+          <hr>
+          <x-field name="current_password" label="Current password" type="password" icon="key"
+            autocomplete="current-password" help="Needed to change your email or password."
+            :error="form.error('current_password')" />
+
+          <button class="button is-primary mt-3">Save</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="column is-5">
+      <div class="box">
+        <h2 class="has-text-weight-bold is-size-5 mb-3">Account</h2>
+        <table class="table is-fullwidth">
+          <tbody>
+            <tr><th>Roles</th><td>@foreach(auth.user.roles as role)<span class="tag is-brand mr-1">{{ role.name }}</span>@endforeach</td></tr>
+            <tr><th>Member since</th><td>{{ formatDate(auth.user.created_at) }}</td></tr>
+            <tr><th>Last login</th><td>{{ formatDate(auth.user.last_login_at) }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="box">
+        <h2 class="has-text-weight-bold is-size-5 mb-3">Your permissions</h2>
+        @if(auth.isSuperAdmin)
+          <p class="mb-2">You're an administrator, so you have every permission.</p>
+        @elseif(auth.permissions.length === 0)
+          <p class="muted">Your roles don't grant any permissions. You can use the dashboard and your profile.</p>
+        @else
+          <div class="tags">
+            @foreach(auth.permissions as slug)
+              <span class="tag is-brand"><code class="has-background-transparent p-0">{{ slug }}</code></span>
+            @endforeach
+          </div>
+        @endif
+      </div>
+    </div>
+  </div>
+@endsection
