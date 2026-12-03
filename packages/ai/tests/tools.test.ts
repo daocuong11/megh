@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  ApiController,
+  Controller,
   AppService,
   Authorized,
   Body,
@@ -46,7 +46,7 @@ class RequireUser {
   }
 }
 
-@ApiController("/orders")
+@Controller("/orders")
 class OrderController {
   @Get("/:id")
   @Tool({ description: "Look up one order by its ID.", tags: ["orders"] })
@@ -243,7 +243,7 @@ describe("tools.call", () => {
 
 describe("ToolSet injection", () => {
   it("injects the app's tools into a controller, narrowed with filter()", async () => {
-    @ApiController("/assistant")
+    @Controller("/assistant")
     class AssistantController {
       constructor(private readonly tools: ToolSet) {}
 
@@ -277,7 +277,7 @@ describe("@Tool checks", () => {
   });
 
   it("refuses two tools with the same name", async () => {
-    @ApiController("/dup")
+    @Controller("/dup")
     class DupController {
       @Get("/a")
       @Tool({ name: "same", description: "a" })

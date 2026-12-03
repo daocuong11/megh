@@ -6,7 +6,7 @@ import * as megh from "./index";
 import { transformAndValidate } from "../common/utils/validation-utils";
 import { generateClassSchema } from "../openapi/swagger-schema";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get, Post } from "../http/route-methods";
 import { Body, Query } from "../http/params";
 
@@ -491,7 +491,7 @@ describe("Megh validator: same results as class-validator + class-transformer", 
 
 // ─── HTTP ───────────────────────────────────────────────────────────────────
 
-@ApiController("/cv")
+@Controller("/cv")
 class CvController {
   @Post("/users") create(@Body({ type: CV.UserDto } as any) body: any) {
     return normalize(body);
@@ -502,7 +502,7 @@ class CvController {
 }
 
 function meghController() {
-  @ApiController("/megh")
+  @Controller("/megh")
   class MeghController {
     @Post("/users") create(@Body({ type: MG.UserDto } as any) body: any) {
       return normalize(body);
@@ -597,7 +597,7 @@ describe("Megh DTOs over HTTP", () => {
       @megh.IsString() name!: string;
       @classValidator.IsInt() age!: number;
     }
-    @ApiController("/mixed")
+    @Controller("/mixed")
     class MixedController {
       @Post() create(@Body({ type: MixedDto } as any) body: any) {
         return body;

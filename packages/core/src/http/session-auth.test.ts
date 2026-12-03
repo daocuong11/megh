@@ -18,7 +18,7 @@ import { MeghAuthentication } from "../security/authentication";
 import { clearGates, gate } from "../security/gate";
 import { requestContext } from "../observability/request-context";
 import { ViewEngine, setViewEngine } from "../view";
-import { ApiController } from "./controller";
+import { Controller } from "./controller";
 import { Get, Post } from "./route-methods";
 import { Authorized, CanAuthorize, Public } from "./middleware";
 import { Body, Param, Session } from "./params";
@@ -53,7 +53,7 @@ class RoleAuthorization {
   }
 }
 
-@ApiController("/")
+@Controller("/")
 class AppController {
   @Public()
   @Get("/login")

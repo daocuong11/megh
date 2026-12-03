@@ -47,9 +47,9 @@ Return `Results.View` (or the `view` shorthand) from a controller or a
 `mapGet` handler. It is sent as `text/html; charset=utf-8`:
 
 ```ts [controllers/home.controller.ts]
-import { ApiController, Get, Results, view } from "@meghjs/core";
+import { Controller, Get, Results, view } from "@meghjs/core";
 
-@ApiController("/")
+@Controller("/")
 export class HomeController {
   @Get("/")
   index() {

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "crypto";
 import type { IncomingMessage, ServerResponse } from "http";
 import {
-  ApiController,
+  Controller,
   Authorized,
   Delete,
   Get,
@@ -186,7 +186,7 @@ export function createMcpEndpoint(ctx: McpContext): { controller: Function; clos
 
   // Left out of the OpenAPI document: it speaks JSON-RPC, not REST.
   @OpenApi({ exclude: true } as any)
-  @ApiController(path)
+  @Controller(path)
   class MeghMcpController {
     @Post("/")
     post(@MeghRequest() req: IRequest) {

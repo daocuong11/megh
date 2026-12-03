@@ -156,10 +156,10 @@ document. The route decorators take the same options as `openapi`:
 `@Get('/', { openapi: { summary: 'List users' } })`.
 
 ```ts [controllers/welcome.controller.ts]
-import { ApiController, Get, OpenApi } from '@meghjs/core';
+import { Controller, Get, OpenApi } from '@meghjs/core';
 
 @OpenApi({ tags: ['welcome'] })
-@ApiController('/welcome')
+@Controller('/welcome')
 export class WelcomeController {
   @OpenApi({
     summary: 'Say hello',
@@ -282,10 +282,10 @@ DTO class, a MeghORM model, `[Class]` for an array, `Paginated(Class)` for a
 page, or a JSON schema:
 
 ```ts [controllers/user.controller.ts]
-import { ApiController, ApiResponse, Body, Get, Paginated, Param, Post, Query } from '@meghjs/core';
+import { Controller, ApiResponse, Body, Get, Paginated, Param, Post, Query } from '@meghjs/core';
 import { User } from '../models/user.model';
 
-@ApiController('/users')
+@Controller('/users')
 export class UserController {
   @Get()
   @ApiResponse(200, Paginated(User))      // { data: User[], meta }

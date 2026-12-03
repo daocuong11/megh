@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get } from "../http/route-methods";
 import { Authorized, Public } from "../http/middleware";
 import { AppService } from "../common/decorators";
@@ -35,7 +35,7 @@ class AdminOnly {
   }
 }
 
-@ApiController("/items")
+@Controller("/items")
 class ItemsController {
   @Get("/")
   list() {
@@ -56,7 +56,7 @@ class ItemsController {
 }
 
 @Public()
-@ApiController("/status")
+@Controller("/status")
 class StatusController {
   @Get("/")
   status() {
@@ -175,7 +175,7 @@ describe("deny-by-default authorization (#142)", () => {
 
   it("warns when a route is both @Public and @Authorized", async () => {
     @Public()
-    @ApiController("/mixed")
+    @Controller("/mixed")
     class MixedController {
       @Authorized()
       @Get("/")

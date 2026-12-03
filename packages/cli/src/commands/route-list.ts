@@ -60,7 +60,7 @@ const MARKER = "__MEGH_ROUTES__";
 /**
  * Runs in a child process (so the app's import side effects cannot affect the
  * CLI). Requires each compiled controller and reads the metadata written by
- * `@ApiController` (symbol "icontroller:options") and `@Get`/`@Post`/...
+ * `@Controller` (symbol "icontroller:options") and `@Get`/`@Post`/...
  * ("route:method", "route:path").
  */
 const WORKER = `
@@ -216,17 +216,17 @@ function scanTool(text: string, controller: string, handler: string): RouteTool 
   };
 }
 
-/** Scan `@ApiController` classes and their `@Get`/`@Post`/... methods without running any code. */
+/** Scan `@Controller` classes and their `@Get`/`@Post`/... methods without running any code. */
 export function scanRoutes(source: string, file: string): Route[] {
   const routes: Route[] = [];
-  const ctrlRe = /@ApiController\b(?:\s*\(([^)]*)\))?[\s\S]*?\bclass\s+([A-Za-z_$][\w$]*)/g;
+  const ctrlRe = /@Controller\b(?:\s*\(([^)]*)\))?[\s\S]*?\bclass\s+([A-Za-z_$][\w$]*)/g;
   const ctrls = [...source.matchAll(ctrlRe)];
   ctrls.forEach((m, i) => {
     const start = m.index! + m[0].length;
     const end = i + 1 < ctrls.length ? ctrls[i + 1].index! : source.length;
     const body = source.slice(start, end);
     const base = decoratorPath(m[1]);
-    // The class's decorators: the lines above @ApiController, and up to `class X`.
+    // The class's decorators: the lines above @Controller, and up to `class X`.
     const classAuth = scanAuth(trailingDecorators(source.slice(0, m.index!)) + m[0]);
     const methodRe =
       /@(Get|Post|Put|Patch|Delete|Options|All)\s*\(([^)]*)\)[\s\S]*?(?<![@\w$])([A-Za-z_$][\w$]*)\s*\(/g;

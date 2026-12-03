@@ -55,7 +55,7 @@ import {
 import { defineGate, type GateCheck } from "../security/gate";
 import { MeghScheduler } from "../scheduler";
 import { isScheduledTask } from "../scheduler/schedule-registry";
-import { isApiController } from "../common/container";
+import { isController } from "../common/container";
 import { AutoControllerOptions, IResponse } from "./types";
 
 import { CacheManager } from "../observability/cache";
@@ -1031,10 +1031,12 @@ export class MeghApplication implements IMeghApplication {
     );
     if (safeControllers.length > 0) {
       for (const controller of safeControllers) {
-        if (isApiController(controller)) {
+        if (isController(controller)) {
           await this.router.buildController(controller);
         } else {
-          throw new SystemUseError("Not an API controller.");
+          throw new SystemUseError(
+            "Not a controller. Add @Controller() to the class.",
+          );
         }
       }
     }
@@ -1067,7 +1069,7 @@ export class MeghApplication implements IMeghApplication {
     for (const exported of exports) {
       if (
         typeof exported === "function" &&
-        isApiController(exported) &&
+        isController(exported) &&
         !this.controllers.includes(exported)
       ) {
         this.controllers.push(exported);

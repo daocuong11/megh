@@ -1,6 +1,6 @@
 ---
 title: Upcoming changes
-description: "Breaking changes on main since 0.7.3, shipping in 0.8.0: messaging over Redis Streams or RabbitMQ, queues on transports instead of drivers, Megh-owned job types, Redis connection options instead of ioredis clients, and scheduler jobs that run once across replicas."
+description: "Breaking changes on main since 0.7.3, shipping in 0.8.0: @ApiController renamed to @Controller, messaging over Redis Streams or RabbitMQ, queues on transports instead of drivers, Megh-owned job types, Redis connection options instead of ioredis clients, and scheduler jobs that run once across replicas."
 ---
 
 # Upcoming changes
@@ -15,6 +15,32 @@ the Redis rate limit store move onto the same connection options, and
 ioredis is gone.
 
 Each item below says how to tell whether it affects you.
+
+## `@ApiController` is now `@Controller`
+
+There is one controller decorator, `@Controller`. It takes the same arguments
+as `@ApiController` did, and its routes can return anything: JSON,
+`Results.View`, `Results.Inertia`, redirects, streams and downloads.
+`@ApiController` is removed.
+
+**Affects you if** any class uses `@ApiController`. Rename the decorator and
+its import:
+
+```ts
+// Before
+import { ApiController, Get } from '@meghjs/core';
+
+@ApiController('/users')
+export class UserController {}
+
+// After
+import { Controller, Get } from '@meghjs/core';
+
+@Controller('/users')
+export class UserController {}
+```
+
+Search for it with `grep -rn ApiController src`.
 
 ## Dependencies
 

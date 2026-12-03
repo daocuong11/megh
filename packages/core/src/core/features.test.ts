@@ -7,7 +7,7 @@ import "reflect-metadata";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MeghApplication } from "./application";
 import { MeghTest } from "./testing";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get, Redirect, ResponseHeader } from "../http/route-methods";
 import { Results } from "../http/results";
 import { Version } from "../http/versioning";
@@ -27,7 +27,7 @@ const testApp = () => MeghApplication.getInternalApp();
 
 describe("useCompression (#59)", () => {
   it("compresses large responses for clients that accept gzip", async () => {
-    @ApiController("/zip")
+    @Controller("/zip")
     class ZipController {
       @Get("/")
       big() {
@@ -52,7 +52,7 @@ describe("useCompression (#59)", () => {
 // ─── #60 ─────────────────────────────────────────────────────────────────────
 
 describe("global prefix and versioning (#60)", () => {
-  @ApiController("/items")
+  @Controller("/items")
   class ItemsController {
     @Get("/")
     list() {
@@ -61,7 +61,7 @@ describe("global prefix and versioning (#60)", () => {
   }
 
   @Version("2")
-  @ApiController("/items")
+  @Controller("/items")
   class ItemsV2Controller {
     @Get("/")
     list() {
@@ -76,7 +76,7 @@ describe("global prefix and versioning (#60)", () => {
   }
 
   it("prefixes controller and inline routes, except excluded ones", async () => {
-    @ApiController("/ping")
+    @Controller("/ping")
     class PingController {
       @Get("/")
       ping() {
@@ -133,7 +133,7 @@ describe("global prefix and versioning (#60)", () => {
 // ─── #61 ─────────────────────────────────────────────────────────────────────
 
 describe("redirects and response headers (#61)", () => {
-  @ApiController("/r")
+  @Controller("/r")
   class RedirectController {
     @Get("/fixed")
     @Redirect("https://example.com/docs", 301)

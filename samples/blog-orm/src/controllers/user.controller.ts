@@ -1,9 +1,9 @@
-import { ApiController, Body, Get, Param, Patch, Post, Query } from '@meghjs/core';
+import { Controller, Body, Get, Param, Patch, Post, Query } from '@meghjs/core';
 import { CreatePostDto, CreateUserDto, PageQuery, UpdateUserDto } from '../dtos/blog.dto';
 import { PostService } from '../services/post.service';
 import { UserService } from '../services/user.service';
 
-@ApiController('/users')
+@Controller('/users')
 export class UserController {
   constructor(
     private readonly users: UserService,

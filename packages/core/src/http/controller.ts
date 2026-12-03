@@ -90,28 +90,25 @@ export function createControllerDecorator(
 }
 
 /**
- *@description Api controller's are used for rest . It will populate
- * json on return and all it http methods {get} {post} etc must return
- *Results.*
- * @param path {string} this will used as route prefix
+ * Marks a class as a controller. Its routes can return anything: JSON (a
+ * plain value or `Results.Ok`), `Results.View`, `Results.Inertia`,
+ * `Results.Redirect`, a stream or a download.
  *
- **/
+ * @param path Route prefix for every route in the class.
+ */
 
-export function ApiController(target: Function): void;
-export function ApiController(path: string): ClassDecorator;
+export function Controller(target: Function): void;
+export function Controller(path: string): ClassDecorator;
 /**
- *@description Api controller's are used for rest . It will populate
- * json on return and all it http methods {get} {post} etc must return
- * Results.*
- * @param {ControllerOptions} options this will used as route prefix
- *
- **/
-export function ApiController(options: ControllerOptions): ClassDecorator;
-export function ApiController(
+ * Marks a class as a controller, with a route prefix, a name (its OpenAPI
+ * tag) and API versions in `options`.
+ */
+export function Controller(options: ControllerOptions): ClassDecorator;
+export function Controller(
   path: string,
   options?: ControllerOptions,
 ): ClassDecorator;
-export function ApiController(
+export function Controller(
   pathOrOptions: Function | string | ControllerOptions = "/",
   mayBeOptions?: ControllerOptions,
 ): any {

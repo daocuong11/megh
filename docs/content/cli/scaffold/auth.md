@@ -74,10 +74,10 @@ curl localhost:4000/auth/me -H "authorization: Bearer $TOKEN"
 ## Protecting Routes
 
 ```ts
-import { ApiController, Authorized, AuthUser, Get, type Row } from '@meghjs/core';
+import { Controller, Authorized, AuthUser, Get, type Row } from '@meghjs/core';
 import type { User } from '../models/user.model';
 
-@ApiController('/orders')
+@Controller('/orders')
 export class OrderController {
   @Authorized()                                 // signed in, else 401
   @Get()

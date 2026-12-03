@@ -1,12 +1,12 @@
 import "reflect-metadata";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get } from "../http/route-methods";
 import { BadRequestException } from "../errors/http-exceptions";
 import { buildSecurityHeaders } from "./headers";
 
-@ApiController("/sh")
+@Controller("/sh")
 class HeadersController {
   @Get("/")
   ok() {

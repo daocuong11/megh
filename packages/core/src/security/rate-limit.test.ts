@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MeghApplication } from "../core/application";
 import type { MeghApplicationOptions } from "../core/interfaces";
 import { LoggerService } from "../observability/logger";
-import { ApiController } from "../http/controller";
+import { Controller } from "../http/controller";
 import { Get, Post } from "../http/route-methods";
 import { Version } from "../http/versioning";
 import {
@@ -34,7 +34,7 @@ const fakeRedis = vi.hoisted(() => {
 });
 vi.mock("@redis/client", () => ({ createClient: fakeRedis.createClient }));
 
-@ApiController("/rl")
+@Controller("/rl")
 class LimitedController {
   @Get("/")
   list() {
@@ -54,7 +54,7 @@ class LimitedController {
   }
 }
 
-@ApiController("/plain")
+@Controller("/plain")
 class PlainController {
   @Get("/")
   get() {
@@ -422,7 +422,7 @@ describe("IPv6 grouping (#135)", () => {
 });
 
 describe("rate limits with URI versioning (#136)", () => {
-  @ApiController("/auth")
+  @Controller("/auth")
   class VersionedController {
     @Version(["1", "2"])
     @RateLimit({ max: 2 })

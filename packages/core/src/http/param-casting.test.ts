@@ -1,11 +1,11 @@
 import "reflect-metadata";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MeghApplication } from "../core/application";
-import { ApiController } from "./controller";
+import { Controller } from "./controller";
 import { Get } from "./route-methods";
 import { Param, Query } from "./params";
 
-@ApiController("/cast")
+@Controller("/cast")
 class CastController {
   @Get("/str/:id")
   str(@Param("id") id: string, @Query("tag") tag: string) {

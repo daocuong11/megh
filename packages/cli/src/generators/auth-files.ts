@@ -490,7 +490,7 @@ export function renderAuthService(plan: AuthPlan, p: Paths): string {
 export function renderAuthController(plan: AuthPlan, p: Paths): string {
   const file = "src/controllers/auth.controller.ts";
   const api = usesApiKeys(plan);
-  const core = ["ApiController", "AuthUser", "Authorized", "Body", "Get", "Post", ...(api ? ["Delete", "Param"] : [])].sort();
+  const core = ["Controller", "AuthUser", "Authorized", "Body", "Get", "Post", ...(api ? ["Delete", "Param"] : [])].sort();
   const dtos = ["LoginDto", "RegisterDto", ...(api ? ["CreateApiKeyDto"] : [])].sort();
   return lines(
     `import { ${core.join(", ")}, type Row } from "@meghjs/core";`,
@@ -498,7 +498,7 @@ export function renderAuthController(plan: AuthPlan, p: Paths): string {
     `import type { User } from "${p.rel(file, "src/models/user.model.ts")}";`,
     `import { AuthService } from "${p.rel(file, "src/services/auth.service.ts")}";`,
     ``,
-    `@ApiController("/auth")`,
+    `@Controller("/auth")`,
     `export class AuthController {`,
     `  constructor(private readonly authService: AuthService) {}`,
     ``,

@@ -1,8 +1,8 @@
-import { ApiController, Body, Delete, Get, Param, Patch, Post, Query } from '@meghjs/core';
+import { Controller, Body, Delete, Get, Param, Patch, Post, Query } from '@meghjs/core';
 import { CreateTodoDto, ListTodosQuery, UpdateTodoDto } from '../dtos/todo.dto';
 import { TodoService } from '../services/todo.service';
 
-@ApiController('/todos')
+@Controller('/todos')
 export class TodoController {
   constructor(private readonly todos: TodoService) {}
 

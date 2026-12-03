@@ -11,11 +11,11 @@ dependency injection, validation, an ORM and OpenAPI docs, with less
 boilerplate than most structured frameworks.
 
 ```ts [controllers/user.controller.ts]
-import { ApiController, Get, Post, Param, Body } from '@meghjs/core';
+import { Controller, Get, Post, Param, Body } from '@meghjs/core';
 import { UserService } from '../services/user.service';
 import { CreateUserDto } from '../dtos/create-user.dto';
 
-@ApiController('/users')
+@Controller('/users')
 export class UserController {
   constructor(private readonly users: UserService) {}
 
