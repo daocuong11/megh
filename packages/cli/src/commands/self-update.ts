@@ -17,12 +17,20 @@ export type Install =
   | { kind: "unknown" };
 
 /**
+ * An absolute, lower-case path with forward slashes. Backslashes are turned
+ * into slashes on every platform, so a Windows path reads the same everywhere.
+ */
+function slashes(dir: string): string {
+  return path.resolve(dir).replace(/\\/g, "/").toLowerCase();
+}
+
+/**
  * Tell how the CLI at `cliDir` was installed, from where it lives. `npmRoot`
  * (the output of `npm root -g`) is only asked for when the path alone doesn't
  * say.
  */
 export function detectInstall(cliDir: string, npmRoot: () => string | null = npmGlobalRoot): Install {
-  const p = path.resolve(cliDir).split(path.sep).join("/").toLowerCase();
+  const p = slashes(cliDir);
   if (p.includes("/_npx/")) return { kind: "npx" };
   if (p.includes("/pnpm/global/") || p.includes("/.pnpm-global/")) return { kind: "global", pm: "pnpm" };
   if (p.includes("/yarn/global/") || p.includes("/yarn/data/global/") || p.includes("/.yarn-global/")) {
@@ -34,7 +42,7 @@ export function detectInstall(cliDir: string, npmRoot: () => string | null = npm
   }
   const root = npmRoot();
   if (root) {
-    const r = path.resolve(root).split(path.sep).join("/").toLowerCase();
+    const r = slashes(root);
     if (p.startsWith(`${r}/`)) return { kind: "global", pm: "npm" };
   }
   return p.includes("/node_modules/") ? { kind: "local" } : { kind: "unknown" };
