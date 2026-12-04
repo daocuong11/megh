@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest an idea for Megh
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting an improvement. Please describe the problem first — a good
+        proposal explains what is hard today, not just the solution.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is hard or impossible today, and who does it affect?
+      placeholder: |
+        I am trying to ... but ...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How you would like it to work. API sketches and examples help.
+      placeholder: |
+        ```ts
+        // sketch of the API you have in mind
+        ```
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other ways to solve the same problem, and why they fall short.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Links, related issues, or anything else that helps.
