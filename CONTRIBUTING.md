@@ -99,3 +99,4 @@ Open a GitHub issue with steps to reproduce, the expected and actual behaviour,
 and your Node and Megh versions. Report security vulnerabilities privately
 through GitHub's **Report a vulnerability** button on the Security tab, not in
 a public issue.
+See [SECURITY.md](SECURITY.md) for the full security policy.
